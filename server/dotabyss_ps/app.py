@@ -305,8 +305,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if identity is None:
             raise RequestFailure(401, 4010, "A valid local session and API token are required")
         body_token = body.get("token")
-        if body_token is not None and (not isinstance(body_token, str) or body_token not in ("", session)):
-            raise RequestFailure(400, 4004, "Login token must match the local session")
+        # The native client logs in with its uuid and an adapter with its session; any other token is an outside credential.
+        if body_token is not None and (not isinstance(body_token, str) or body_token not in ("", session, identity["uuid"])):
+            raise RequestFailure(400, 4004, "Login token must belong to the local session")
         for field in ("token_object", "token_key_id", "password"):
             if body.get(field) not in (None, ""):
                 raise RequestFailure(400, 4004, "External credentials are not accepted")

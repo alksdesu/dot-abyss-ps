@@ -2,14 +2,14 @@ import json
 
 from dotabyss_ps.gameplay_catalog import GameplayCatalog
 from test_economy_features import give, update
-from test_gameplay import call, gameplay_master, setup_gameplay, snapshot
+from test_gameplay import call, enter_game, gameplay_master, setup_gameplay, snapshot
 from test_permanent_features import records
 
 
 def test_tutorial_rerolls_keep_inventory_unchanged_until_confirmation(setup_gameplay, monkeypatch):
     c = setup_gameplay
     monkeypatch.setattr("dotabyss_ps.gameplay_content.secrets.randbelow", lambda n: 0)
-    call(c, "api/user")
+    enter_game(c)
     initial = snapshot(c)[0]
     result = call(c, "api/gacha/tutorial/exec")
     assert len(result["received_content_list"]) == 10

@@ -52,7 +52,7 @@ def prepare_training(game):
             identifier = definition["id"]
             record = quest_record(game, kind, identifier)
             if record is None:
-                extra = {"is_exempted": 0} if kind == "coaching" else {"high_score": 0} if kind == "tryout" else {}
+                extra = {"is_exempted": 0} if kind == "coaching" else {"high_score": 0, "last_party_no": 1} if kind == "tryout" else {}
                 record = put(game.state, f"t_{kind}_quests", {f"m_{kind}_quest_id": identifier}, {"status": 0, **extra}, game.user_id)
             if record["status"] == 99:
                 if kind == "coaching":

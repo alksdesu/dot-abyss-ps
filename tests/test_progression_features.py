@@ -1,6 +1,5 @@
 import json
 from datetime import timedelta
-from pathlib import Path
 
 import pytest
 
@@ -8,6 +7,7 @@ from dotabyss_ps.gameplay import EXTRA_ROUTES
 from dotabyss_ps.gameplay_catalog import GameplayCatalog, available
 from dotabyss_ps.gameplay_records import put
 from dotabyss_ps.gameplay_statistics import record
+from local_evidence import local_evidence
 from test_economy_features import give, update
 from test_gameplay import NOW, call, gameplay_master, setup_gameplay, snapshot
 from test_permanent_features import records, seed
@@ -29,7 +29,7 @@ def active_pass_id(context):
 
 
 def test_registered_gameplay_methods_and_fields_match_native_contracts():
-    document = json.loads((Path(__file__).parents[1] / "artifacts/ida/pc-1.15.0/api-contracts.json").read_text("utf-8"))
+    document = json.loads(local_evidence("artifacts/ida/pc-1.15.0/api-contracts.json").read_text("utf-8"))
     native = {r["route"]: r for r in document["requests"] if r.get("verified") and "route" in r}
     for path, entry in EXTRA_ROUTES.items():
         assert path in native

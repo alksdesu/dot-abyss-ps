@@ -165,7 +165,7 @@ def novels(game, args):
 
 def idle_edit(game, args):
     from .gameplay_effects import settle_before_effect_change
-    from .gameplay_idle import status, world
+    from .gameplay_idle import open_area, status, world
 
     settle_before_effect_change(game)
     if "points" in args:
@@ -175,7 +175,7 @@ def idle_edit(game, args):
             levels = [row["difficulty"] for row in game.catalog.rows("m_idle_exploration_map_area_difficulties") if row["m_idle_exploration_map_area_id"] == definition["id"]]
             if levels:
                 put(game.state, "t_idle_exploration_maps", {"m_idle_exploration_map_id": definition["m_idle_exploration_map_id"]}, {}, game.user_id)
-                put(game.state, "t_idle_exploration_map_areas", {"m_idle_exploration_map_area_id": definition["id"]}, {"difficulty": max(levels)}, game.user_id)
+                open_area(game, definition["id"], max(levels))
     world(game)
     return changed("已修改探索点和区域", timing="page", warnings=["探索点不能低于已完成主线提供的点数；收益修改前已结算旧时间段。"])
 

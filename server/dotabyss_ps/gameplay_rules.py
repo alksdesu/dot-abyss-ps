@@ -71,7 +71,6 @@ DEFAULT_RULES = {
     "tavern_max_skip": 100,
     "gacha_max_draws": 100,
     "gacha_extra_pity_draws": 0,
-    "gacha_mileage_draw_interval": 10,
     "gacha_expired_token_gold_per_token": 1,
     "exchange_max_batch": 1000,
     "item_max_batch": 1000,
@@ -103,6 +102,8 @@ DEFAULT_RULES = {
     "home_enable_visitors": 0,
     "local_serial_codes": {"LOCALWELCOME": [{"content_type": 50, "content_id": 0, "amount": 10000}]},
 }
+# Rule files and Nether snapshots saved before a rule was dropped still carry it.
+RETIRED_RULES = frozenset({"gacha_mileage_draw_interval"})
 RULE_BOUNDS = {
     "character_level_cap": (1, 30),
     "level_reset_refund_percent": (0, 100),
@@ -165,7 +166,6 @@ RULE_BOUNDS = {
     "tavern_max_skip": (1, 100),
     "gacha_max_draws": (1, 1000),
     "gacha_extra_pity_draws": (0, 100000),
-    "gacha_mileage_draw_interval": (1, 10000),
     "gacha_expired_token_gold_per_token": (0, 1000000),
     "exchange_max_batch": (1, 10000),
     "item_max_batch": (1, 10000),
@@ -209,10 +209,10 @@ def load_rules(path: Path | None = None) -> dict:
 
 
 def validate_rules(settings: dict) -> dict:
-    if not isinstance(settings, dict) or set(settings) - set(DEFAULT_RULES):
+    if not isinstance(settings, dict) or set(settings) - set(DEFAULT_RULES) - RETIRED_RULES:
         raise GameplayError("Unknown local gameplay rule", 503, 5036)
     result = copy.deepcopy(DEFAULT_RULES)
-    result.update(settings)
+    result.update({name: value for name, value in settings.items() if name not in RETIRED_RULES})
     if type(result["format_version"]) is not int or result["format_version"] != 1:
         raise GameplayError("Unsupported gameplay rules format", 503, 5036)
     for name, (minimum, maximum) in RULE_BOUNDS.items():

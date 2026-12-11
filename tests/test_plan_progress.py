@@ -1,7 +1,6 @@
 import copy
 import json
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 
 import msgpack
 import pytest
@@ -9,6 +8,7 @@ import pytest
 from dotabyss_ps.gameplay_catalog import GameplayCatalog
 from dotabyss_ps.gameplay_statistics import record
 from dotabyss_ps.masterdata import MasterCatalog
+from local_evidence import local_evidence
 from test_economy_features import give, update
 from test_gameplay import NOW, call, gameplay_master, setup_gameplay, snapshot
 from test_permanent_features import records
@@ -65,7 +65,7 @@ def two_stage_plan(setup_gameplay):
 
 def test_initial_plan_progress_matches_official_user_capture(setup_gameplay):
     context = setup_gameplay
-    capture = Path(__file__).parents[1] / "captures/20261031-025842598-a3a7a9e5c32249308ff906a6c0089b4f/records/00000002.json"
+    capture = local_evidence("captures/20261031-025842598-a3a7a9e5c32249308ff906a6c0089b4f/records/00000002.json")
     document = json.loads(capture.read_text(encoding="utf-8-sig"))
     official = document["response"]["contents"]["records"]["t_plans"]["up"]
     expected = {row["m_plan_id"]: row["step"] for row in official}

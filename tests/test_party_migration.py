@@ -9,6 +9,7 @@ from dotabyss_ps import party_migration
 from dotabyss_ps.newgame import NewGameError
 from test_gameplay import call, gameplay_master, party_body, setup_gameplay, snapshot
 from test_localstate import login
+from test_migrations import as_policy
 
 TABLE = "t_exploration_party_characters"
 
@@ -29,8 +30,7 @@ def legacy_party(setup_gameplay):
     progress["operation_receipts"]["old-party"] = {"digest": "a" * 64, "response": {
         "records": {TABLE: {"up": copy.deepcopy(state["records"][TABLE]["up"]), "down": [700]}},
         TABLE: [{**empty, "id": 501}], "received_items": [{"content_type": 50, "content_id": 0, "amount": 7}]}}
-    progress["features"]["shop"] = {"version": 1, "data": {"receipts": {"old": {"response": {
-        TABLE: {"up": [{**empty, "id": 1}], "down": [1]}}}}}}
+    progress["features"]["shop"]["data"]["receipts"]["old"] = {"response": {TABLE: {"up": [{**empty, "id": 1}], "down": [1]}}}
     replace(c, state, progress)
     return c
 
@@ -134,7 +134,7 @@ def test_missing_ledger_gets_id_reservation_without_regranting_welcome_supplies(
 def test_cleanup_preserves_legacy_policy_and_checks_master_binding(legacy_party):
     c = legacy_party
     state, progress = map(json.loads, snapshot(c))
-    state["policy_version"] = 1
+    as_policy(state, 1)
     for plan in state["records"]["t_plans"]["up"]:
         plan["step"] += 1
     replace(c, state, progress)

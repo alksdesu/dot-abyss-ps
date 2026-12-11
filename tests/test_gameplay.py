@@ -2,7 +2,6 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import datetime, timedelta
-from pathlib import Path
 from types import SimpleNamespace
 
 import msgpack
@@ -13,23 +12,23 @@ from dotabyss_ps.app import Settings, create_app
 from dotabyss_ps.gameplay import BLOCKED_ROUTES, GAMEPLAY_METHODS, Gameplay
 from dotabyss_ps.gameplay_catalog import GAMEPLAY_TABLES, GameplayCatalog, GameplayError, JST, available
 from dotabyss_ps.masterdata import MasterCatalog
+from dotabyss_ps.newgame import build_initial_state
 from dotabyss_ps.storage import Store
 from dotabyss_ps.server_master_bindings import SERVER_TABLES
+from local_evidence import local_evidence
 from test_localstate import login
 from test_newgame import PC_CLIENT, minimal_master
+from verified_master import load_verified_master
 
-ROOT = Path(__file__).resolve().parents[1]
 NOW = datetime(2026, 10, 31, 14, tzinfo=JST)
 
 
 @pytest.fixture(scope="module")
 def gameplay_master():
-    schema_file = ROOT / "artifacts/master-schema-pc-1.16.1.json"
-    blob = ROOT / "data-pc/master/blobs/079efbae8e920dfb15f4ea49ee04714ee68d43d87ca734e2b30e9ee99155741e.msgpack"
-    if not schema_file.exists() or not blob.exists():
+    verified = load_verified_master()
+    if verified is None:
         pytest.skip("Verified PC master dataset is required")
-    bound = json.loads(schema_file.read_text(encoding="utf-8"))
-    data = msgpack.unpackb(blob.read_bytes(), raw=False)
+    bound, data = verified
     schema, tables = minimal_master(PC_CLIENT)
     schema["compatibility"] = bound["compatibility"]
     for name in GAMEPLAY_TABLES:
@@ -84,6 +83,19 @@ def snapshot(context):
     return (state[0] if state else None, progress[0] if progress else None)
 
 
+# New profiles are guided: one party and no automatic dispatch until the prologue ends.
+def skip_tutorial(context):
+    context.store.game_state(context.identity["user_id"], context.record["revision"],
+                             lambda identity, name, created_at: build_initial_state(
+                                 context.tables, context.schema, identity, name, created_at, start_tutorial=False))
+
+
+# The first gameplay request after a visit also lays out the idle world, so later snapshots only show the request under test.
+def enter_game(context):
+    call(context, "api/user")
+    call(context, "api/quest/top")
+
+
 def test_tutorial_captured_sequence_restart_and_concurrent_updates(setup_gameplay):
     c = setup_gameplay
     for kind in (1, 2, 14, 15, 17, 7):
@@ -120,6 +132,7 @@ def test_gameplay_requires_both_matching_credentials_and_method(setup_gameplay):
 
 def test_messagepack_response_and_request_match_native_types(setup_gameplay):
     c = setup_gameplay
+    call(c, "api/user")
     response = c.client.post("/api/tutorial/feature-exec", content=msgpack.packb({"tutorial_type": 8}),
         headers={**c.headers, "content-type": "application/x-msgpack", "accept": "application/x-msgpack"})
     assert response.status_code == 200
@@ -282,6 +295,7 @@ def test_incomplete_contracts_never_mutate_or_charge(setup_gameplay, route):
 
 @pytest.mark.parametrize("route", ["api/shop/top", "api/quest/top", "api/gacha", "api/mission/list"])
 def test_catalog_views_use_bound_master_without_capture_placeholders(setup_gameplay, route):
+    call(setup_gameplay, "api/user")
     result = call(setup_gameplay, route)
     encoded = json.dumps(result)
     assert "[redacted]" not in encoded and "[omitted:" not in encoded
@@ -289,7 +303,7 @@ def test_catalog_views_use_bound_master_without_capture_placeholders(setup_gamep
 
 
 def test_all_sampled_routes_have_explicit_dispatch():
-    folder = ROOT / "captures/20261031-025842598-a3a7a9e5c32249308ff906a6c0089b4f/records"
+    folder = local_evidence("captures/20261031-025842598-a3a7a9e5c32249308ff906a6c0089b4f/records")
     sampled = {json.loads(p.read_text(encoding="utf-8"))["route"].lstrip("/") for p in folder.glob("*.json")}
     existing = {"api/user", "api/home", "api/mypage/login", "api/terms/fetch-agreements", "api/battle-session/status"}
     assert len(sampled) == 23

@@ -189,6 +189,15 @@ def _validate_profile(root, identifier, profile):
     _hash(content.get("catalog_version_hash"), "catalog version hash", 32)
 
 
+def release_client(profile):
+    build = profile["build"]
+    metadata = [digest for path, digest in build["source_fingerprints"].items()
+                if path.endswith("/il2cpp_data/Metadata/global-metadata.dat")]
+    if len(metadata) != 1:
+        raise ReleaseManifestError("Client build must identify exactly one metadata fingerprint")
+    return {"package": build["launcher_product_id"], "version": build["application_version"], "metadata_sha256": metadata[0]}
+
+
 def load_manifest(root=None):
     root = project_root(root)
     manifest = _read_object(root / MANIFEST_PATH)
@@ -203,13 +212,7 @@ def load_manifest(root=None):
         _validate_profile(root, identifier, profile)
     derived_clients = []
     for profile in releases.values():
-        build = profile["build"]
-        metadata = [digest for path, digest in build["source_fingerprints"].items()
-                    if path.endswith("/il2cpp_data/Metadata/global-metadata.dat")]
-        if len(metadata) != 1:
-            raise ReleaseManifestError("Client build must identify exactly one metadata fingerprint")
-        client = {"package": build["launcher_product_id"], "version": build["application_version"],
-                  "metadata_sha256": metadata[0]}
+        client = release_client(profile)
         if client not in derived_clients:
             derived_clients.append(client)
     clients = manifest.get("supported_clients")
@@ -240,7 +243,7 @@ def load_manifest(root=None):
         for field in fields:
             field = _object(field, "server master field")
             field_name = _text(field.get("name"), "server master field name")
-            if field_name in names or field.get("type") not in ("int", "long"):
+            if field_name in names or field.get("type") not in ("int", "long", "string"):
                 raise ReleaseManifestError("Invalid server master field contract")
             names.add(field_name)
     return manifest
@@ -249,6 +252,10 @@ def load_manifest(root=None):
 def default_release(root=None):
     manifest = load_manifest(root)
     return manifest["releases"][manifest["default_release"]]
+
+
+def default_client(root=None):
+    return release_client(default_release(root))
 
 
 def legacy_release(profile):

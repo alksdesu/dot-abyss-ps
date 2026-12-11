@@ -4,7 +4,7 @@ import json
 import pytest
 
 from dotabyss_ps.newgame import NewGameError, validate_saved_state
-from test_gameplay import call, gameplay_master, setup_gameplay, snapshot
+from test_gameplay import call, gameplay_master, setup_gameplay, skip_tutorial, snapshot
 from test_permanent_features import records
 
 
@@ -112,6 +112,7 @@ def test_party_batch_member_edit_can_delete_without_invalid_lookup_or_replay(set
 
 def test_party_copy_and_preset_restore_preserve_sparse_positions(setup_gameplay):
     c = setup_gameplay
+    skip_tutorial(c)
     (c.settings.data_dir / "gameplay-rules.json").write_text(json.dumps({"party_slots": 3}), encoding="utf-8")
     call(c, "api/party/exploration/edit", sparse_body())
     source = party(c)

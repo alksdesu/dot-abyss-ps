@@ -2,8 +2,8 @@
   "schema_version": 1,
   "client": {
     "package": "dotabyss_x_cl",
-    "version": "1.16.1",
-    "metadata_sha256": "73635c190058a2687e6718e8cfcf3c41e04b13cfd7b05cadeab3e90294b6afac"
+    "version": "1.19.1",
+    "metadata_sha256": "11fe8dafe7194aa413ad02383ecf3f8203183c81e6cfc1041e67db273a1a56a6"
   },
   "client_identity_source": {
     "package_field": "DMM GAMES PLAYER product ID, not an Android package",
@@ -11,12 +11,12 @@
     "version_field": "PlayerSettings.bundleVersion",
     "runtime_verification_required": true
   },
-  "native_library_sha256": "3b47a7a46a8bdc7c0f2cd080f741e4cbc2706853a4320ea4d77f38cd80df4fc3",
-  "field_order_source": "PC 1.16.1 native metadata declaration order; MFirstDownload array element types bound through GameAssembly PE IL2CPP type registration",
+  "native_library_sha256": "db6b86e8329d5da0c0f3eaa2b5bbd06817f39c4d726ffb5e886e30e3effe8163",
+  "field_order_source": "PC 1.19.1 native metadata declaration order; MFirstDownload array element types bound through GameAssembly PE IL2CPP type registration",
   "source_fingerprints": {
-    "metadata": "73635c190058a2687e6718e8cfcf3c41e04b13cfd7b05cadeab3e90294b6afac",
-    "native_library": "3b47a7a46a8bdc7c0f2cd080f741e4cbc2706853a4320ea4d77f38cd80df4fc3",
-    "master": "079efbae8e920dfb15f4ea49ee04714ee68d43d87ca734e2b30e9ee99155741e"
+    "metadata": "11fe8dafe7194aa413ad02383ecf3f8203183c81e6cfc1041e67db273a1a56a6",
+    "native_library": "db6b86e8329d5da0c0f3eaa2b5bbd06817f39c4d726ffb5e886e30e3effe8163",
+    "master": "fb70b3cc1fc5fe8764f12accbb5c445b54ca394742b171d9a3f59b8248ff9075"
   },
   "tables": {
     "m_initial_contents": [
@@ -2155,7 +2155,7 @@
         "type": "string"
       }
     ],
-    "m_abnormal_condition_types": [
+    "m_abnormal_condition_identifiers": [
       {
         "name": "id",
         "type": "long"
@@ -2170,6 +2170,16 @@
       },
       {
         "name": "description",
+        "type": "string"
+      }
+    ],
+    "m_battle_situations": [
+      {
+        "name": "id",
+        "type": "long"
+      },
+      {
+        "name": "end_description",
         "type": "string"
       }
     ],
@@ -2995,7 +3005,7 @@
         "type": "int"
       },
       {
-        "name": "m_gacha_mileage_reward_group_no",
+        "name": "m_gacha_mileage_group_no",
         "type": "int"
       },
       {
@@ -3013,11 +3023,15 @@
         "type": "long"
       },
       {
-        "name": "group_no",
+        "name": "m_gacha_mileage_group_no",
         "type": "int"
       },
       {
         "name": "display_order",
+        "type": "int"
+      },
+      {
+        "name": "mileage",
         "type": "int"
       },
       {
@@ -3031,6 +3045,144 @@
       {
         "name": "amount",
         "type": "int"
+      }
+    ],
+    "m_skin_gachas": [
+      {
+        "name": "id",
+        "type": "long"
+      },
+      {
+        "name": "name",
+        "type": "string"
+      },
+      {
+        "name": "display_order",
+        "type": "int"
+      },
+      {
+        "name": "begin_at",
+        "type": "string"
+      },
+      {
+        "name": "end_at",
+        "type": "string"
+      },
+      {
+        "name": "ticket_content_type",
+        "type": "int"
+      },
+      {
+        "name": "ticket_content_id",
+        "type": "long"
+      },
+      {
+        "name": "description",
+        "type": "string"
+      },
+      {
+        "name": "banner",
+        "type": "string"
+      },
+      {
+        "name": "logo",
+        "type": "string"
+      },
+      {
+        "name": "bg",
+        "type": "string"
+      }
+    ],
+    "m_skin_gacha_contents": [
+      {
+        "name": "id",
+        "type": "long"
+      },
+      {
+        "name": "m_skin_gacha_id",
+        "type": "long"
+      },
+      {
+        "name": "grade",
+        "type": "int"
+      },
+      {
+        "name": "weight",
+        "type": "int"
+      },
+      {
+        "name": "slot_count",
+        "type": "int"
+      },
+      {
+        "name": "unlock_draw_no",
+        "type": "int"
+      },
+      {
+        "name": "content_type",
+        "type": "int"
+      },
+      {
+        "name": "content_id",
+        "type": "long"
+      },
+      {
+        "name": "amount",
+        "type": "int"
+      }
+    ],
+    "m_skin_gacha_costs": [
+      {
+        "name": "id",
+        "type": "long"
+      },
+      {
+        "name": "m_skin_gacha_id",
+        "type": "long"
+      },
+      {
+        "name": "draw_no",
+        "type": "int"
+      },
+      {
+        "name": "ticket_amount",
+        "type": "int"
+      }
+    ],
+    "m_skin_gacha_movies": [
+      {
+        "name": "id",
+        "type": "long"
+      },
+      {
+        "name": "m_skin_gacha_id",
+        "type": "long"
+      },
+      {
+        "name": "display_order",
+        "type": "int"
+      },
+      {
+        "name": "movie_normal",
+        "type": "string"
+      },
+      {
+        "name": "movie_r18",
+        "type": "string"
+      }
+    ],
+    "m_skin_gacha_ticket_lineups": [
+      {
+        "name": "id",
+        "type": "long"
+      },
+      {
+        "name": "m_skin_gacha_id",
+        "type": "long"
+      },
+      {
+        "name": "m_payment_lineup_id",
+        "type": "long"
       }
     ],
     "m_fixed_parties": [
@@ -4181,6 +4333,28 @@
       {
         "name": "m_encounter_quest_id",
         "type": "long"
+      }
+    ],
+    "m_encounter_campaign_bonus_quests": [
+      {
+        "name": "id",
+        "type": "long"
+      },
+      {
+        "name": "group_id",
+        "type": "long"
+      },
+      {
+        "name": "m_encounter_quest_id",
+        "type": "long"
+      },
+      {
+        "name": "bonus_quest_time_limit",
+        "type": "int"
+      },
+      {
+        "name": "m_encounter_campaign_bonus_quest_appear_group_id",
+        "type": "int"
       }
     ],
     "m_idle_exploration_view_drops": [
@@ -5431,6 +5605,10 @@
       {
         "name": "asset_id",
         "type": "string"
+      },
+      {
+        "name": "visible_item",
+        "type": "int"
       },
       {
         "name": "name",
@@ -6949,6 +7127,220 @@
         "type": "string"
       }
     ],
+    "m_event_world_drop_rewards": [
+      {
+        "name": "id",
+        "type": "long"
+      },
+      {
+        "name": "m_event_id",
+        "type": "long"
+      },
+      {
+        "name": "m_event_currency_id",
+        "type": "long"
+      },
+      {
+        "name": "reward_type",
+        "type": "int"
+      },
+      {
+        "name": "required_count",
+        "type": "long"
+      },
+      {
+        "name": "reward_group_id",
+        "type": "int"
+      },
+      {
+        "name": "sort_order",
+        "type": "int"
+      }
+    ],
+    "m_event_world_drop_reward_groups": [
+      {
+        "name": "id",
+        "type": "long"
+      },
+      {
+        "name": "reward_group_id",
+        "type": "long"
+      },
+      {
+        "name": "content_type",
+        "type": "int"
+      },
+      {
+        "name": "content_id",
+        "type": "int"
+      },
+      {
+        "name": "amount",
+        "type": "int"
+      }
+    ],
+    "m_event_world_raid_rewards": [
+      {
+        "name": "id",
+        "type": "long"
+      },
+      {
+        "name": "m_event_id",
+        "type": "long"
+      },
+      {
+        "name": "reward_type",
+        "type": "int"
+      },
+      {
+        "name": "required_point",
+        "type": "int"
+      },
+      {
+        "name": "reward_group_id",
+        "type": "long"
+      },
+      {
+        "name": "sort_order",
+        "type": "int"
+      }
+    ],
+    "m_event_world_raid_reward_groups": [
+      {
+        "name": "id",
+        "type": "long"
+      },
+      {
+        "name": "reward_group_id",
+        "type": "long"
+      },
+      {
+        "name": "content_type",
+        "type": "int"
+      },
+      {
+        "name": "content_id",
+        "type": "long"
+      },
+      {
+        "name": "amount",
+        "type": "int"
+      }
+    ],
+    "m_event_world_raid_quests": [
+      {
+        "name": "id",
+        "type": "long"
+      },
+      {
+        "name": "m_event_id",
+        "type": "long"
+      },
+      {
+        "name": "level",
+        "type": "int"
+      },
+      {
+        "name": "name",
+        "type": "string"
+      },
+      {
+        "name": "recommended_power",
+        "type": "int"
+      },
+      {
+        "name": "stage_type",
+        "type": "int"
+      },
+      {
+        "name": "stage_id",
+        "type": "long"
+      },
+      {
+        "name": "image_id",
+        "type": "string"
+      },
+      {
+        "name": "bgm_id",
+        "type": "string"
+      },
+      {
+        "name": "time_limit",
+        "type": "int"
+      },
+      {
+        "name": "suggest_elements",
+        "type": "string"
+      },
+      {
+        "name": "stage_effect_no",
+        "type": "long"
+      },
+      {
+        "name": "m_party_restriction_group_no",
+        "type": "int"
+      },
+      {
+        "name": "cost_content_type",
+        "type": "int"
+      },
+      {
+        "name": "cost_content_id",
+        "type": "long"
+      },
+      {
+        "name": "cost_amount",
+        "type": "int"
+      },
+      {
+        "name": "ref_m_disaster_quest_id",
+        "type": "int"
+      }
+    ],
+    "m_event_world_raid_quest_rewards": [
+      {
+        "name": "id",
+        "type": "long"
+      },
+      {
+        "name": "m_event_world_raid_quest_id",
+        "type": "long"
+      },
+      {
+        "name": "content_type",
+        "type": "int"
+      },
+      {
+        "name": "content_id",
+        "type": "long"
+      },
+      {
+        "name": "amount",
+        "type": "int"
+      },
+      {
+        "name": "is_first_reward",
+        "type": "int"
+      }
+    ],
+    "m_event_world_raid_level_groups": [
+      {
+        "name": "id",
+        "type": "long"
+      },
+      {
+        "name": "m_event_id",
+        "type": "long"
+      },
+      {
+        "name": "max_level",
+        "type": "long"
+      },
+      {
+        "name": "open_at",
+        "type": "string"
+      }
+    ],
     "m_level_synchros": [
       {
         "name": "id",
@@ -7119,6 +7511,28 @@
         "type": "string"
       }
     ],
+    "m_home_pvs": [
+      {
+        "name": "id",
+        "type": "long"
+      },
+      {
+        "name": "asset_id",
+        "type": "string"
+      },
+      {
+        "name": "priority",
+        "type": "int"
+      },
+      {
+        "name": "start_at",
+        "type": "string"
+      },
+      {
+        "name": "end_at",
+        "type": "string"
+      }
+    ],
     "m_home_stage_groups": [
       {
         "name": "id",
@@ -7191,6 +7605,10 @@
       {
         "name": "direction_type",
         "type": "int"
+      },
+      {
+        "name": "motion",
+        "type": "string"
       }
     ],
     "m_home_daily_greetings": [
@@ -7322,6 +7740,32 @@
       },
       {
         "name": "end_at",
+        "type": "string"
+      }
+    ],
+    "m_home_tavern_characters": [
+      {
+        "name": "id",
+        "type": "long"
+      },
+      {
+        "name": "asset_id",
+        "type": "string"
+      },
+      {
+        "name": "display_order",
+        "type": "int"
+      },
+      {
+        "name": "start_at",
+        "type": "string"
+      },
+      {
+        "name": "end_at",
+        "type": "string"
+      },
+      {
+        "name": "motion",
         "type": "string"
       }
     ],
@@ -8237,6 +8681,28 @@
         "type": "int"
       }
     ],
+    "m_home_event_novels": [
+      {
+        "name": "id",
+        "type": "long"
+      },
+      {
+        "name": "type",
+        "type": "int"
+      },
+      {
+        "name": "m_novel_other_id",
+        "type": "int"
+      },
+      {
+        "name": "start_at",
+        "type": "string"
+      },
+      {
+        "name": "end_at",
+        "type": "string"
+      }
+    ],
     "m_exchange_lineups": [
       {
         "name": "id",
@@ -8749,6 +9215,14 @@
       {
         "name": "m_recommended_defensive_unit_group_id",
         "type": "long"
+      },
+      {
+        "name": "battle_bgm_id",
+        "type": "string"
+      },
+      {
+        "name": "last_phase_bgm_id",
+        "type": "string"
       }
     ],
     "m_defensive_units": [
@@ -9187,6 +9661,10 @@
       {
         "name": "is_sortie_restrict",
         "type": "int"
+      },
+      {
+        "name": "ref_m_disaster_quest_id",
+        "type": "long"
       }
     ],
     "m_event_disaster_quest_restricts": [
@@ -10802,18 +11280,18 @@
     "skip_unknown_tables": true,
     "unknown_table_evidence": {
       "method": "MFirstDownloadFormatter.Deserialize",
-      "token": "0x060024d1",
-      "rva": "0x4b152b0",
-      "method_end_rva": "0x4b2ad70",
+      "token": "0x0600266d",
+      "rva": "0x4b34410",
+      "method_end_rva": "0x4b4b00c",
       "unknown_key_branch_rvas": [
-        "0x4b17688",
-        "0x4b176d3"
+        "0x4b36988",
+        "0x4b369d3"
       ],
-      "skip_block_rva": "0x4b2ace9",
-      "skip_call": "0x4b2acee -> MessagePackReader.Skip 0x3ba7600",
-      "map_next_entry_rva": "0x4b2acf3",
-      "client_metadata_sha256": "73635c190058a2687e6718e8cfcf3c41e04b13cfd7b05cadeab3e90294b6afac",
-      "native_library_sha256": "3b47a7a46a8bdc7c0f2cd080f741e4cbc2706853a4320ea4d77f38cd80df4fc3"
+      "skip_block_rva": "0x4b4aef1",
+      "skip_call": "0x4b4aef6 -> MessagePackReader.Skip 0x3bea370",
+      "map_next_entry_rva": "0x4b4aefb",
+      "client_metadata_sha256": "11fe8dafe7194aa413ad02383ecf3f8203183c81e6cfc1041e67db273a1a56a6",
+      "native_library_sha256": "db6b86e8329d5da0c0f3eaa2b5bbd06817f39c4d726ffb5e886e30e3effe8163"
     },
     "defaulted_tails": {}
   }

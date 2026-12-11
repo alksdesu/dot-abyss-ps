@@ -27,6 +27,23 @@ def acceptable(game, reward):
     return amount
 
 
+def limited_item_conversion(game, identifier, amount):
+    group = game.catalog.get("m_limited_items", identifier)["m_limited_item_convert_content_group_id"]
+    return [{"content_type": row["content_type"], "content_id": row["content_id"], "amount": row["amount"] * amount}
+            for row in game.catalog.rows("m_limited_item_convert_contents") if row["group_id"] == group]
+
+
+def convert_expired(game, rewards):
+    converted = []
+    for reward in rewards:
+        expire_at = game.catalog.get("m_limited_items", reward["content_id"])["expire_at"] if reward["content_type"] == 33 else ""
+        if expire_at and timestamp(expire_at) <= game.now:
+            converted.extend(limited_item_conversion(game, reward["content_id"], reward["amount"]))
+        else:
+            converted.append(reward)
+    return converted
+
+
 def deliver(game, rewards):
     received, mailed = [], []
     for reward in rewards:

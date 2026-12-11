@@ -5,10 +5,13 @@ from pathlib import Path
 
 import pytest
 
-from dotabyss_ps.migrations import migrate_profile
+from dotabyss_ps.migrations import TARGET_POLICY_VERSION, migrate_profile
 from dotabyss_ps.newgame import NewGameError
 from dotabyss_ps.plan_migration import migrate_plan_progress
 from test_gameplay import call, gameplay_master, setup_gameplay, snapshot
+from test_migrations import as_policy
+
+PLAN_POLICY = 5
 
 
 @pytest.fixture
@@ -17,7 +20,7 @@ def legacy_plans(setup_gameplay):
     call(c, "api/user")
     state_text, progress_text = snapshot(c)
     state, progress = json.loads(state_text), json.loads(progress_text)
-    state["policy_version"] = 4
+    as_policy(state, PLAN_POLICY - 1)
     for row in state["records"]["t_plans"]["up"]:
         row["step"] += 1
     with c.store.connection() as db:
@@ -26,8 +29,8 @@ def legacy_plans(setup_gameplay):
     return c
 
 
-def migrate(c, *, apply=False, schema=True):
-    return migrate_profile(c.store.path, c.profile_name, apply=apply,
+def migrate(c, *, apply=False, schema=True, target=PLAN_POLICY):
+    return migrate_profile(c.store.path, c.profile_name, apply=apply, target_policy=target,
                            schema_path=c.settings.new_game_schema if schema else None)
 
 
@@ -58,7 +61,7 @@ def test_plan_migration_preserves_rewards_and_rewrites_replay_records_once(legac
     assert backup["game_state"]["contents"] == before[0]
     assert backup["gameplay_progress"]["contents"] == before[1]
     expected_state, expected_progress = copy.deepcopy(state), copy.deepcopy(progress)
-    expected_state["policy_version"] = 5
+    expected_state["policy_version"] = PLAN_POLICY
     for row in expected_state["records"]["t_plans"]["up"]:
         row["step"] -= 1
     expected_progress["operation_receipts"]["plan-claim"]["response"]["records"]["t_plans"]["up"][0]["step"] -= 1
@@ -67,6 +70,7 @@ def test_plan_migration_preserves_rewards_and_rewrites_replay_records_once(legac
     assert migrate(c, apply=True, schema=False)["status"] == "unchanged"
     assert snapshot(c) == after
     assert len(list((c.store.path.parent / "migration-backups").iterdir())) == 1
+    migrate(c, apply=True, target=TARGET_POLICY_VERSION)
     current = call(c, "api/user")["records"]["t_plans"]["up"]
     assert next(row["step"] for row in current if row["m_plan_id"] == 1001) == completed
 
@@ -146,12 +150,12 @@ def test_plan_and_cached_responses_commit_in_one_transaction(legacy_plans):
 def test_oldest_policy_can_migrate_through_all_edges(legacy_plans):
     c = legacy_plans
     state, progress = map(json.loads, snapshot(c))
-    state["policy_version"] = 1
+    as_policy(state, 1)
     for name in ("t_prologue_tutorials", "t_tavern_daily_cards", "t_idle_exploration_statuses"):
         state["records"][name]["up"] = []
     replace(c, state, progress)
-    result = migrate(c, apply=True)
-    assert [entry["to_policy"] for entry in result["actions"]] == [2, 3, 4, 5]
+    result = migrate(c, apply=True, target=TARGET_POLICY_VERSION)
+    assert [entry["to_policy"] for entry in result["actions"]] == list(range(2, TARGET_POLICY_VERSION + 1))
     assert call(c, "api/user")["records"]["t_plans"]["up"][0]["step"] == 0
 
 

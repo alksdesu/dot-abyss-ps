@@ -85,4 +85,5 @@ def skipped_mining_result(stage, rank):
     resources = {sid for row in floors for sid in row["resources"]}
     drops = {sid for row in stage["enemies"] + stage["resources"] if row["sid"] in enemies | resources for sid in row["drops"]}
     return {"play_time": 0, "destroyed_enemies": sorted(enemies), "drop_items": sorted(drops), "mana_gem_count": 0,
-            "top_fc_damage": 0, "total_damage": 0, "passed_floor_parts": [row["sid"] for row in floors], "clear_rank": rank}
+            "top_fc_damage": 0, "average_fps": 0, "character_damages": [], "total_damage": 0,
+            "passed_floor_parts": [row["sid"] for row in floors], "clear_rank": rank}

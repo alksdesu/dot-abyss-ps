@@ -38,7 +38,7 @@ def win_battle(game, floor):
             "character_hps": [{"m_character_id": int(key), "current_hp_ratio": 1000} for key in run(game)["hp"]],
             "stage_results": {"play_time": 1, "destroyed_enemies": [row["sid"] for row in stage["enemies"]],
                               "drop_items": [row["sid"] for row in stage["drops"]], "mana_gem_count": 0,
-                              "top_fc_damage": 100, "total_damage": 1000,
+                              "top_fc_damage": 100, "average_fps": 60, "character_damages": [], "total_damage": 1000,
                               "passed_floor_parts": [row["sid"] for row in stage["floor_parts"]], "clear_rank": 0}}
     execute(game, "nether/clear-battle", body)
 

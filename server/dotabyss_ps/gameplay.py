@@ -19,7 +19,7 @@ from .gameplay_rules import load_rules
 from .gameplay_receipts import operation_digest, remember, replay, refresh_replay_records, validate_additional_progress
 from .gameplay_equipment import EQUIPMENT_ROUTES, ensure_equipment_appraisal
 from .gameplay_presents import PRESENT_ROUTES, present_count, presents
-from .gameplay_gacha import GACHA_ROUTES, listing as gacha_listing
+from .gameplay_gacha import GACHA_ROUTES, listing as gacha_listing, settle_exec_rights
 from .gameplay_exchange import EXCHANGE_ROUTES, active_lineups, listing as exchange_listing, read_lineups
 from .gameplay_items import ITEM_ROUTES
 from .gameplay_research import RESEARCH_ROUTES, ensure_tutorial_supplies, ensure_research_rewards
@@ -65,7 +65,7 @@ from .gameplay_event_bonus import EVENT_BONUS_ROUTES
 from .gameplay_event_effects import EVENT_EFFECT_ROUTES
 from .gameplay_event_miner import MINER_ROUTES
 from .gameplay_event_mutant import MUTANT_ROUTES
-from .gameplay_encounter_campaign import ENCOUNTER_CAMPAIGN_ROUTES
+from .gameplay_encounter_campaign import ENCOUNTER_CAMPAIGN_ROUTES, sync_campaign_records
 from .gameplay_event_missions import EVENT_MISSION_ROUTES, receivable_events, replay_response as replay_event_mission_response
 from .gameplay_story_progress import prepare_story_state, quest_row, update_sequence
 from .gameplay_tutorial import apply_tutorial_policy, complete_feature_tutorial, unlock_feature
@@ -211,12 +211,14 @@ class Gameplay:
         prepare_training(self)
         prepare_union(self)
         prepare_encounters(self)
+        sync_campaign_records(self)
         prepare_side_story(self)
 
     def visit(self, view, home=False, login=False):
         self.prepare()
         previous_visitors = {row["id"] for row in rows(self.state, "t_visitors")}
         expire_paid_lots(self)
+        settle_exec_rights(self)
         ensure_nether_state(self)
         if self.rules["idle_auto_start"]:
             prepare_idle_world(self)

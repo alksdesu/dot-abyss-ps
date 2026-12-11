@@ -4,7 +4,7 @@ import json
 import pytest
 
 from dotabyss_ps.newgame import NewGameError, validate_saved_state
-from test_gameplay import call, gameplay_master, setup_gameplay, snapshot
+from test_gameplay import call, gameplay_master, setup_gameplay, skip_tutorial, snapshot
 from test_idle_features import advance, initialize
 from test_permanent_features import records
 
@@ -32,6 +32,7 @@ def test_nether_record_rejects_invalid_states(setup_gameplay, field, value):
 
 
 def enable_initial_assignment(context):
+    skip_tutorial(context)
     (context.settings.data_dir / "gameplay-rules.json").write_text(
         json.dumps({"idle_auto_start": 1}), encoding="utf-8")
 

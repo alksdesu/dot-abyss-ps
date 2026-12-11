@@ -3,7 +3,7 @@ from __future__ import annotations
 import copy
 from datetime import date
 
-from .gameplay_catalog import GameplayError, identifiers
+from .gameplay_catalog import GameplayError, identifiers, parse_timestamp
 from .gameplay_delivery import deliver
 from .gameplay_missions import Missions
 from .gameplay_nether_state import POINT_FIELDS, ensure, state
@@ -24,7 +24,7 @@ class NetherMissions(Missions):
         if mission["situation_type"] in (120001, 120002, 120005, 120015):
             start = None
             if mission.get("m_mission_term_id"):
-                start = date.fromisoformat(self.catalog.get("m_mission_terms", mission["m_mission_term_id"])["start_at"][:10])
+                start = parse_timestamp(self.catalog.get("m_mission_terms", mission["m_mission_term_id"])["start_at"]).date()
             if mission["situation_type"] == 120001:
                 if mission["mission_type"] in (2, 8):
                     start = reset_day(self.now)

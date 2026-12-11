@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 from .gameplay_catalog import GameplayError, available, identifiers, number
-from .gameplay_delivery import deliver
+from .gameplay_delivery import deliver, limited_item_conversion
 from .gameplay_login_state import bonus_entry, login_data
 from .gameplay_records import rows
 from .gameplay_routes import route
@@ -109,10 +109,7 @@ def expire_items(game):
     for item in rows(game.state, "t_limited_items"):
         expiry = timestamp(item["expire_at"])
         if item["amount"] and expiry <= game.now:
-            definition = game.catalog.get("m_limited_items", item["m_limited_item_id"])
-            contents = [{"content_type": r["content_type"], "content_id": r["content_id"], "amount": r["amount"] * item["amount"]}
-                        for r in game.catalog.rows("m_limited_item_convert_contents") if r["group_id"] == definition["m_limited_item_convert_content_group_id"]]
-            received, mailed = deliver(game, contents)
+            received, mailed = deliver(game, limited_item_conversion(game, item["m_limited_item_id"], item["amount"]))
             expired.append({"m_limited_item_id": item["m_limited_item_id"], "amount": item["amount"], "converted_contents": received + mailed})
             item["amount"] = 0
         elif item["amount"] and expiry <= game.now + timedelta(days=1):

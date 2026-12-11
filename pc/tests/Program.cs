@@ -285,27 +285,32 @@ finally { File.Delete(config); }
 
 checks += ContentBindingChecks.Run(writeResult: false);
 
-foreach (var serverTime in new[] { "2026-10-30 19:00:00", "2026-10-31T04:00:00+09:00" })
-using (var handler = new LocalHandler { ServerTime = serverTime })
+using (var handler = new LocalHandler())
 using (var session = new LocalSession(origin, options, handler))
 {
     var first = session.Get();
     Check(ReferenceEquals(first, session.Get()) && handler.Bootstraps == 1, "Session reuse");
-    var login = session.AuthenticateGameLogin();
-    Check(login.UserId == first.UserId && login.Uuid == first.Uuid, "Local login identity");
-    Check(login.ServerTime == serverTime, "Native login retains the explicit server time offset");
-    Check(handler.AuthenticatedRequests == 1, "Local authenticated request headers");
+    var serverTimes = new[] { "2026-10-30 19:00:00", "2026-10-31T04:00:00+09:00" };
+    foreach (var serverTime in serverTimes)
+    {
+        session.VerifyGameLogin(first.UserId, first.Uuid, first.Token, 0, serverTime);
+        checks++;
+    }
+    Check(handler.AuthenticatedRequests == 0, "Native login verification sends no request");
     session.Report("native_login_returned", new { ready = true });
-    Check(handler.AuthenticatedRequests == 2 && handler.ReportComponent == "pc-adapter", "PC diagnostic identity");
+    Check(handler.AuthenticatedRequests == 1 && handler.ReportComponent == "pc-adapter", "PC diagnostic identity");
     Reject(() => session.RegisterRuntime("1", ClientBuildProfile.BundleVersion, "unsupported"), "Reject runtime version mismatch");
     Reject(() => session.RegisterRuntime("1", "unsupported", ClientIdentity.ApplicationVersion), "Reject bundle mismatch");
-}
-foreach (var failure in new[] { "user", "uuid", "session", "api", "status", "time", "error", "http" })
-{
-    using var handler = new LocalHandler { Failure = failure };
-    using var session = new LocalSession(origin, options, handler);
-    session.Get();
-    Reject(() => session.AuthenticateGameLogin(), "Reject inconsistent local login: " + failure);
+    foreach (var (failure, verify) in new (string, Action)[]
+    {
+        ("user", () => session.VerifyGameLogin(first.UserId + 1, first.Uuid, first.Token, 0, serverTimes[0])),
+        ("uuid", () => session.VerifyGameLogin(first.UserId, Guid.NewGuid().ToString(), first.Token, 0, serverTimes[0])),
+        ("session", () => session.VerifyGameLogin(first.UserId, first.Uuid, "wrong", 0, serverTimes[0])),
+        ("status", () => session.VerifyGameLogin(first.UserId, first.Uuid, first.Token, 1, serverTimes[0])),
+        ("time", () => session.VerifyGameLogin(first.UserId, first.Uuid, first.Token, 0, "not-a-date")),
+        ("missing time", () => session.VerifyGameLogin(first.UserId, first.Uuid, first.Token, 0, null)),
+    })
+        Reject(verify, "Reject inconsistent native login: " + failure);
 }
 var liveServiceVerified = false;
 var clientFilesVerified = false;
@@ -344,8 +349,6 @@ internal sealed class LocalHandler : HttpMessageHandler
     private const string Token = "local-session-01234567890123456789";
     private const string ApiToken = "local-api-012345678901234567890123";
     private const string Uuid = "baaa503b-5f0f-46c1-a4ec-f2d684ad3fc3";
-    public string Failure { get; init; } = "";
-    public string ServerTime { get; init; } = "2026-10-31T04:00:00+09:00";
     public int Bootstraps { get; private set; }
     public int AuthenticatedRequests { get; private set; }
     public string ReportComponent { get; private set; } = "";
@@ -353,7 +356,6 @@ internal sealed class LocalHandler : HttpMessageHandler
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var path = request.RequestUri!.AbsolutePath;
-        var login = path == "/login";
         using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
         if (path == "/local/login")
         {
@@ -370,18 +372,11 @@ internal sealed class LocalHandler : HttpMessageHandler
         var value = new
         {
             status = "success",
-            errors = new { code = login && Failure == "error" ? 10 : 0 },
-            api_token = login && Failure == "api" ? "wrong" : ApiToken,
-            server_time = login && Failure == "time" ? "not-a-date" : ServerTime,
-            contents = new
-            {
-                user_id = login && Failure == "user" ? 88L : 77L,
-                uuid = login && Failure == "uuid" ? Guid.NewGuid().ToString() : Uuid,
-                token = login && Failure == "session" ? "wrong" : Token,
-                token_status = login && Failure == "status" ? 1 : 0
-            }
+            errors = new { code = 0 },
+            api_token = ApiToken,
+            contents = new { user_id = 77L, uuid = Uuid, token = Token, token_status = 0 }
         };
-        return new HttpResponseMessage(login && Failure == "http" ? HttpStatusCode.Unauthorized : HttpStatusCode.OK)
+        return new HttpResponseMessage(HttpStatusCode.OK)
         { Content = new StringContent(JsonSerializer.Serialize(value), Encoding.UTF8, "application/json") };
     }
 }

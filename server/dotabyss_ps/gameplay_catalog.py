@@ -69,6 +69,7 @@ GAMEPLAY_TABLES = {
     "m_side_story_view_enemies", "m_side_story_view_drops", "m_side_story_top_characters", "m_novel_side_stories",
 }
 JST = timezone(timedelta(hours=9))
+MASTER_STAMP = re.compile(r"(\d{4})[-/](\d{1,2})[-/](\d{1,2})[ T](\d{1,2}):(\d{2}):(\d{2})")
 TABLE_KEYS = {"m_encounter_quest_view_drops": ("m_encounter_quest_id", "id")}
 
 
@@ -135,8 +136,10 @@ class GameplayCatalog:
 
 
 def parse_timestamp(value):
-    normalized = re.sub(r"^(\d{4}-\d{2}-\d{2}[ T])(\d):", lambda match: match[1] + match[2].zfill(2) + ":", value)
-    stamp = datetime.fromisoformat(normalized.replace("Z", "+00:00"))
+    match = MASTER_STAMP.fullmatch(value)
+    if match:
+        return datetime(*map(int, match.groups()), tzinfo=JST)
+    stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
     return stamp if stamp.tzinfo else stamp.replace(tzinfo=JST)
 
 

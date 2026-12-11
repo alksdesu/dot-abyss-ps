@@ -6,6 +6,7 @@ from .admin_actions_common import MAX_VALUE, changed, choice, field, owned, spec
 from .gameplay_catalog import GameplayError, number
 from .gameplay_content import BALANCES
 from .gameplay_effects import grant_vip_titles, settle_before_effect_change
+from .gameplay_mileage import gacha_mileage_record
 from .gameplay_records import find, grant, put, rows
 
 
@@ -174,13 +175,11 @@ def gacha_edit(game, args):
 
 def gacha_mileage(game, args):
     group = args["group"]
-    entries = [row for row in game.catalog.rows("m_gacha_mileage_rewards") if row["group_no"] == group]
+    entries = [row for row in game.catalog.rows("m_gacha_mileage_rewards") if row["m_gacha_mileage_group_no"] == group]
     if not entries:
         raise GameplayError("抽卡里程奖励组不存在")
-    maximum = len(entries) * game.rules["gacha_mileage_draw_interval"]
-    value = number(args["value"], 0, maximum - 1)
-    put(game.state, "t_gacha_mileages", {"m_gacha_mileage_reward_group_no": group}, {"mileage": value})
-    return changed("已修改抽卡里程，未补发跨越档位的奖励", timing="page")
+    gacha_mileage_record(game, group)["mileage"] = number(args["value"], 0, max(row["mileage"] for row in entries))
+    return changed("已修改抽卡里程，达成的档位可在游戏内领取", timing="page")
 
 
 def mail_create(game, args):
@@ -275,7 +274,7 @@ OPERATIONS = [
     (spec("shop.reset_counter", "shop", "重置商品限购", [choice("kind", "类别", [("shop", "购买商品"), ("exchange", "兑换商品")]), field("master_id", "商品主数据 ID", min=1)], timing="page"), counter_reset),
     (spec("gacha.set", "gacha", "修改卡池计数与保底", [field("master_id", "卡池", min=1, source="m_gachas"), field("step", "当前阶梯", min=1, required=False),
         field("step_count", "当前阶梯次数", required=False), field("exec_count", "累计抽取次数", required=False), field("pity", "距上次最高稀有度抽取数", required=False)], timing="page"), gacha_edit),
-    (spec("gacha.mileage", "gacha", "设置抽卡里程", [field("group", "里程奖励组", min=1), field("value", "当前循环进度")], timing="page"), gacha_mileage),
+    (spec("gacha.mileage", "gacha", "设置抽卡里程", [field("group", "里程奖励组", min=1), field("value", "当前里程点数")], timing="page"), gacha_mileage),
     (spec("mail.create", "mission", "创建本地奖励邮件", [choice("kind", "奖励类别", REWARD_CHOICES), field("master_id", "内容主数据 ID", default=0),
         field("amount", "数量", min=1, default=1), field("title", "标题", "string", max_length=100), field("message", "正文", "string", max_length=1000, multiline=True, default="本地控制台发放"), field("days", "有效天数（0 为永久）", max=36500, default=0)], timing="page"), mail_create),
     (spec("mail.withdraw", "mission", "撤回未领取邮件", [field("mail_id", "邮件 ID", min=1)], timing="page"), mail_expire),

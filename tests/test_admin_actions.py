@@ -214,8 +214,8 @@ def test_tavern_finish_uses_current_round_and_gacha_mileage_stays_in_period(game
     assert rows(game.state, "t_tavern_shops")[0]["total_play_count"] == 1
     with pytest.raises(GameplayError):
         apply_action(game, "tavern.finish", {})
-    group = game.catalog.rows("m_gacha_mileage_rewards")[0]["group_no"]
+    group = game.catalog.rows("m_gacha_mileage_rewards")[0]["m_gacha_mileage_group_no"]
     apply_action(game, "gacha.mileage", {"group": group, "value": 1})
-    assert find(game.state, "t_gacha_mileages", m_gacha_mileage_reward_group_no=group)["mileage"] == 1
+    assert find(game.state, "t_gacha_mileages", m_gacha_mileage_group_no=group)["mileage"] == 1
     with pytest.raises(GameplayError):
         apply_action(game, "gacha.mileage", {"group": group, "value": 1000000})

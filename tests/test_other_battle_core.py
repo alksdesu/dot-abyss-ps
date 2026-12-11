@@ -96,7 +96,7 @@ def test_defence_training_uses_exploration_request_schema(floor_ids):
     enemy = {"sid": 11, "m_enemy_id": 1, "drops": [], "is_target": 1}
     stage = {"enemies": [], "boss_enemy": enemy, "drops": []}
     result = {"play_time": 1, "destroyed_enemies": [11], "drop_items": [], "mana_gem_count": 0,
-              "top_fc_damage": 0, "total_damage": 100, "passed_floor_parts": floor_ids, "clear_rank": 0}
+              "top_fc_damage": 0, "average_fps": 60, "character_damages": [], "total_damage": 100, "passed_floor_parts": floor_ids, "clear_rank": 0}
     assert validate_stage_results(stage, result, 2, result_schema="exploration")["destroyed_enemies"] == [11]
     with pytest.raises(GameplayError):
         validate_stage_results(stage, result, 2)

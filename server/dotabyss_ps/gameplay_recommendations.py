@@ -16,7 +16,8 @@ EVENT_TARGETS = {
     23: ("speedrun", False, None),
     24: ("commission", False, 110003),
 }
-RECHECK_CONDITIONS = {*EVENT_TARGETS, 14, 16, 21, 22}
+WORLD_DROP_EVENT, WORLD_RAID_EVENT = 10, 11
+RECHECK_CONDITIONS = {*EVENT_TARGETS, 14, 16, 21, 22, 25, 26}
 
 
 def event_target(catalog, definition):
@@ -36,11 +37,13 @@ def owner_context(catalog, definition):
     kind, target = definition["condition_type"], definition["condition_id"]
     if kind in EVENT_TARGETS:
         return "event", event_target(catalog, definition)[0]
-    if kind in (14, 21):
+    if kind in (14, 21, 25):
         event = catalog.get("m_events", target)
-        if event["type"] != {14: 6, 21: 4}[kind]:
+        if event["type"] != {14: 6, 21: 4, 25: WORLD_DROP_EVENT}[kind]:
             raise GameplayError("Recommended product refers to a different event type", 503, 5036)
         return "event", target
+    if kind == 26:
+        return "event", catalog.get("m_event_world_raid_quests", target)["m_event_id"]
     if kind == 16:
         return "campaign", catalog.get("m_encounter_campaigns", target)["id"]
     if kind == 22:
@@ -137,6 +140,12 @@ def eligible(game, definition):
             value = data.get("board", {}).get("current_sheet", 0)
             required = game.rules.get("recommendation_board_sheet_requirements", {}).get(str(definition["id"]), required)
         return number(value, 0) >= number(required, 1)
+    if kind == 25:
+        owner_context(game.catalog, definition)
+        return counter(event_progress(game, target), "world_drop", "collected") >= required
+    if kind == 26:
+        _, event_id = owner_context(game.catalog, definition)
+        return counter(event_progress(game, event_id), "world_raid", "clears", str(target)) >= required
     if kind == 22:
         from .gameplay_event_missions import evaluator_for_mission
 

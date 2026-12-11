@@ -9,11 +9,13 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
-from .newgame import POLICY_VERSION, PROLOGUE_COMPLETED, SUPPORTED_CLIENTS, NewGameError, dormant_exploration_values, dormant_tavern_values, validate_saved_state
+from .newgame import (POLICY_VERSION, POLICY_VERSIONS, PROLOGUE_COMPLETED, RECORD_REVISIONS, SUPPORTED_CLIENTS, NewGameError,
+                      dormant_exploration_values, dormant_tavern_values, validate_saved_state)
 from .protocol import decode_json, validate_data
 from .plan_migration import load_plan_steps, migrate_plan_progress
 
-TARGET_POLICY_VERSION = 5
+TARGET_POLICY_VERSION = 6
+TARGET_POLICIES = tuple(POLICY_VERSIONS)[1:]
 
 
 def _digest(value: str) -> str:
@@ -67,15 +69,29 @@ def _correct_plan_progress(state: dict, profile_id: int, context) -> str:
     return "correct_completed_plan_steps"
 
 
+def _add_sortie_and_mileage_records(state: dict, profile_id: int, context=None) -> str:
+    records = state["records"]
+    for name in RECORD_REVISIONS[6]["added"]:
+        records[name] = {"up": [], "down": []}
+    for row in records["t_gacha_mileages"]["up"]:
+        row["m_gacha_mileage_group_no"] = row.pop("m_gacha_mileage_reward_group_no")
+        row["is_expired_received"] = 0
+    for row in records["t_idle_exploration_map_areas"]["up"]:
+        row["last_sortie_party_no"] = 0
+    for row in records["t_tryout_quests"]["up"]:
+        row["last_party_no"] = 1
+    return "add_sortie_party_and_mileage_records"
+
+
 MIGRATION_STEPS = {(1, 2): _add_prologue, (2, 3): _add_tavern, (3, 4): _add_idle_exploration,
-                   (4, 5): _correct_plan_progress}
+                   (4, 5): _correct_plan_progress, (5, 6): _add_sortie_and_mileage_records}
 
 
 def _candidate(row: sqlite3.Row, profile_id: int, target_policy: int, context=None) -> tuple[dict, list[dict], int]:
     if row["schema_version"] != 1:
         raise NewGameError("Stored game state requires a separate schema migration")
     state = decode_json(row["contents"])
-    if not isinstance(state, dict) or type(state.get("policy_version")) is not int or state["policy_version"] not in (1, 2, 3, 4, 5):
+    if not isinstance(state, dict) or type(state.get("policy_version")) is not int or state["policy_version"] not in POLICY_VERSIONS:
         raise NewGameError("Unsupported source policy for migration")
     validate_saved_state(state, policy_version=state["policy_version"])
     owners = {item["user_id"] for container in state["records"].values() for item in container["up"] if "user_id" in item}
@@ -103,7 +119,7 @@ def migrate_profile(database: Path, profile_name: str, *, apply: bool = False, t
                     schema_path: Path | None = None) -> dict:
     if POLICY_VERSION != TARGET_POLICY_VERSION:
         raise NewGameError("Migration steps must be reviewed for the current local policy")
-    if type(target_policy) is not int or target_policy not in (2, 3, 4, 5):
+    if type(target_policy) is not int or target_policy not in TARGET_POLICIES:
         raise NewGameError("Unsupported target policy for migration")
     database = database.resolve(strict=True)
     if not database.is_file():
@@ -129,7 +145,7 @@ def migrate_profile(database: Path, profile_name: str, *, apply: bool = False, t
         if not isinstance(metadata, dict) or metadata.get("revision") != row["master_revision"] or metadata.get("client") not in SUPPORTED_CLIENTS:
             raise NewGameError("The saved master dataset does not identify a supported client")
         source = decode_json(row["contents"])
-        needs_plan_migration = (target_policy == 5 and isinstance(source, dict)
+        needs_plan_migration = (target_policy >= 5 and isinstance(source, dict)
                                 and type(source.get("policy_version")) is int and source["policy_version"] < 5)
         progress_row, progress, context = None, None, None
         if needs_plan_migration:
@@ -196,7 +212,7 @@ def main() -> None:
     parser.add_argument("--data-dir", type=Path, required=True)
     parser.add_argument("--profile", required=True)
     parser.add_argument("--apply", action="store_true")
-    parser.add_argument("--to-policy", type=int, choices=(2, 3, 4, 5), default=TARGET_POLICY_VERSION)
+    parser.add_argument("--to-policy", type=int, choices=TARGET_POLICIES, default=TARGET_POLICY_VERSION)
     parser.add_argument("--schema", type=Path)
     args = parser.parse_args()
     try:

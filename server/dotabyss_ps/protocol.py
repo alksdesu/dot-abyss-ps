@@ -71,7 +71,8 @@ def version_fields(runtime: dict[str, str]) -> dict[str, list[str]]:
         value = runtime.get(key, "")
         return [value] if value else []
 
-    result = {"server": values("server_version") or [f"local-{__version__}"], "resource": values("resource_version")}
+    result = {"server": values("server_version") or [f"local-{__version__}"], "resource": values("resource_version"),
+              "MinimumSupportedResource": []}
     for platform in PLATFORMS:
         result["ClientVersion" + platform] = values("application_version")
         result["AssetVersion" + platform] = values("bundle_version")

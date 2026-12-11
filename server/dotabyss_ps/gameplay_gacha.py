@@ -8,15 +8,18 @@ from .gameplay_economy import consume
 from .gameplay_receipts import feature_data
 from .gameplay_records import find, grant, put, rows
 from .gameplay_routes import route
-from .gameplay_mileage import add_gacha_mileage
+from .gameplay_mileage import add_gacha_mileage, receive_gacha_mileage, settle_expired_gacha_mileages
 from .gameplay_gacha_tokens import expire_tokens
+from .gameplay_mission_calendar import elapsed_days
+
+EXEC_RIGHT = 40
 
 
 def gacha_state(game):
     data = feature_data(game, "gacha")
     if not data:
         data.update(periods={}, wishes={}, pity={})
-    if not {"periods", "wishes", "pity"} <= set(data) or set(data) - {"periods", "wishes", "pity", "tutorial", "expiry_receipts"} or any(not isinstance(v, dict) for v in data.values()):
+    if not {"periods", "wishes", "pity"} <= set(data) or set(data) - {"periods", "wishes", "pity", "tutorial", "expiry_receipts", "exec_rights"} or any(not isinstance(v, dict) for v in data.values()):
         raise GameplayError("Stored gacha state is invalid")
     return data
 
@@ -44,6 +47,34 @@ def gacha_record(game, definition):
     return record
 
 
+def settle_exec_rights(game):
+    if "m_gachas" not in game.catalog.tables:
+        return
+    issued = gacha_state(game).setdefault("exec_rights", {})
+    for definition in game.catalog.rows("m_gachas"):
+        if definition["type"] != EXEC_RIGHT:
+            continue
+        group = game.catalog.get("m_gacha_groups", definition["m_gacha_group_id"])
+        if not group["begin_at"] or not available(group, game.now, "begin_at", "end_at"):
+            continue
+        days = elapsed_days(group["begin_at"], game.now)
+        pending = days - number(issued.get(str(definition["id"]), 0), 0)
+        if pending > 0:
+            record = find(game.state, "t_gacha_exec_rights", m_gacha_id=definition["id"])
+            if record is None:
+                record = put(game.state, "t_gacha_exec_rights", {"m_gacha_id": definition["id"]}, {"remain_count": 0})
+            record["remain_count"] = min(2 ** 31 - 1, record["remain_count"] + pending)
+            issued[str(definition["id"])] = days
+
+
+def spend_exec_right(game, definition, count):
+    settle_exec_rights(game)
+    record = find(game.state, "t_gacha_exec_rights", m_gacha_id=definition["id"])
+    if record is None or record["remain_count"] < count:
+        raise GameplayError("No gacha execution right remains")
+    record["remain_count"] -= count
+
+
 def wishlist_subjects(game, group):
     numbers = {s["lottery_no"] for s in game.catalog.rows("m_gacha_steps") if s["m_gacha_group_id"] == group["id"]}
     contents = {r["content_no"] for r in game.catalog.rows("m_gacha_lotteries") if r["m_gacha_step_lottery_no"] in numbers and r["rarity"] == 3 and r["weight"] > 0}
@@ -64,6 +95,7 @@ def tokens(game):
 
 def listing(game, body):
     gacha_state(game)
+    settle_exec_rights(game)
     converted = expire_tokens(game)
     groups = []
     for group in sorted(game.catalog.rows("m_gacha_groups"), key=lambda r: (r["display_order"], r["id"])):
@@ -76,7 +108,8 @@ def listing(game, body):
                 entries.append({"m_gacha_id": definition["id"], "exec_count": record["exec_count"]})
         if entries:
             groups.append({"m_gacha_group_id": group["id"], "gacha_list": entries, **wishlist_view(game, group)})
-    return {"gacha_group_list": groups, "gacha_token_list": tokens(game), "converted_gacha_tokens": converted}
+    return {"gacha_group_list": groups, "gacha_token_list": tokens(game), "converted_gacha_tokens": converted,
+            "expired_mileage_reward_list": settle_expired_gacha_mileages(game)}
 
 
 def wishlist_get(game, body):
@@ -120,9 +153,11 @@ def execute(game, body):
         cost = {"content_type": definition["gacha_ticket_content_type"], "content_id": definition["gacha_ticket_content_id"], "amount": definition["gacha_ticket_amount"] * count}
         if cost["content_type"] <= 0 or cost["amount"] <= 0:
             raise GameplayError("This gacha does not accept tickets")
+        consume(game, [cost])
+    elif definition["type"] == EXEC_RIGHT:
+        spend_exec_right(game, definition, count)
     else:
-        cost = {"content_type": definition["content_type"], "content_id": definition["content_id"], "amount": definition["use_amount"] * count}
-    consume(game, [cost])
+        consume(game, [{"content_type": definition["content_type"], "content_id": definition["content_id"], "amount": definition["use_amount"] * count}])
     data = gacha_state(game)
     wishes = set(data["wishes"].get(str(group["id"]), []))
     pity = number(data["pity"].get(str(group["id"]), 0), 0, 2 ** 31 - 1)
@@ -162,8 +197,8 @@ def execute(game, body):
     data["pity"][str(group["id"])] = pity
     if definition["m_gacha_token_id"] and definition["token_num"]:
         grant(game.state, [{"content_type": 170, "content_id": definition["m_gacha_token_id"], "amount": definition["token_num"] * count}], game.catalog, game.user_id, game.now, game.progress)
-    mileage = add_gacha_mileage(game, definition["m_gacha_mileage_reward_group_no"], draw_count)
-    return {"received_content_list": received, "gacha_token_list": tokens(game), "mileage_list": mileage or None, "dropped_data": None}
+    add_gacha_mileage(game, definition["m_gacha_mileage_group_no"], draw_count)
+    return {"received_content_list": received, "gacha_token_list": tokens(game), "mileage_list": None, "dropped_data": None}
 
 
 GACHA_ROUTES = {
@@ -171,4 +206,5 @@ GACHA_ROUTES = {
     "api/gacha/exec": route("POST", "m_gacha_id exec_count use_gacha_ticket", execute),
     "api/gacha/wishlist/{0}": route("GET", "m_gacha_group_id", wishlist_get, "m_gacha_group_id"),
     "api/gacha/wishlist/update": route("POST", "m_gacha_group_id wishlist", wishlist_update),
+    "api/gacha/mileage/receive": route("POST", "m_gacha_mileage_group_no m_gacha_mileage_reward_ids", receive_gacha_mileage),
 }

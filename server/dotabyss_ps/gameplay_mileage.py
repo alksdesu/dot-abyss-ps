@@ -1,8 +1,10 @@
 from __future__ import annotations
 
-from .gameplay_catalog import GameplayError, number
-from .gameplay_delivery import deliver
+from .gameplay_catalog import GameplayError, available, identifiers, number, parse_timestamp
+from .gameplay_delivery import convert_expired, deliver
 from .gameplay_records import find, put, rows
+
+MAX_MILEAGE = 2 ** 31 - 1
 
 
 def ensure_equipment_mileage(game):
@@ -51,24 +53,88 @@ def add_equipment_mileage(game, amounts):
     return deliver(game, rewards)
 
 
+def gacha_mileage_rewards(game, group):
+    rewards = sorted((row for row in game.catalog.rows("m_gacha_mileage_rewards") if row["m_gacha_mileage_group_no"] == group),
+                     key=lambda row: (row["mileage"], row["display_order"], row["id"]))
+    if not rewards:
+        raise GameplayError("Gacha mileage rewards are missing", 503, 5036)
+    return rewards
+
+
+def gacha_mileage_periods(game):
+    periods = {}
+    for row in game.catalog.rows("m_gacha_mileages"):
+        if periods.setdefault(row["m_gacha_mileage_group_no"], row) is not row:
+            raise GameplayError("Gacha mileage group has more than one period", 503, 5036)
+    return periods
+
+
+def gacha_mileage_record(game, group):
+    record = find(game.state, "t_gacha_mileages", m_gacha_mileage_group_no=group)
+    if record is None:
+        record = put(game.state, "t_gacha_mileages", {"m_gacha_mileage_group_no": group}, {"mileage": 0, "is_expired_received": 0})
+    return record
+
+
 def add_gacha_mileage(game, group, draws):
     if not group:
+        return
+    gacha_mileage_rewards(game, group)
+    period = gacha_mileage_periods(game).get(group)
+    if period is None:
+        raise GameplayError("Gacha mileage period is missing", 503, 5036)
+    if not available(period, game.now, "begin_at", "end_at"):
+        return
+    record = gacha_mileage_record(game, group)
+    record["mileage"] = min(MAX_MILEAGE, record["mileage"] + number(draws))
+
+
+def claim_gacha_mileage(game, group, rewards):
+    contents = convert_expired(game, [{key: reward[key] for key in ("content_type", "content_id", "amount")} for reward in rewards])
+    deliver(game, contents)
+    for reward in rewards:
+        put(game.state, "t_gacha_mileage_rewards", {"m_gacha_mileage_reward_id": reward["id"]}, {"m_gacha_mileage_group_no": group})
+    return contents
+
+
+def claimed_gacha_mileage(game):
+    return {row["m_gacha_mileage_reward_id"] for row in rows(game.state, "t_gacha_mileage_rewards")}
+
+
+def receive_gacha_mileage(game, body):
+    group = number(body["m_gacha_mileage_group_no"], 1, 2 ** 31 - 1)
+    requested = identifiers(body["m_gacha_mileage_reward_ids"], 100)
+    period = gacha_mileage_periods(game).get(group)
+    if period is None:
+        raise GameplayError("Unknown gacha mileage group", 400, 4007)
+    rewards = {row["id"]: row for row in gacha_mileage_rewards(game, group)}
+    if not requested or set(requested) - rewards.keys():
+        raise GameplayError("Gacha mileage reward is outside this group", 400, 4007)
+    if not available(period, game.now, "begin_at", "end_at"):
+        raise GameplayError("Gacha mileage period is closed")
+    record = find(game.state, "t_gacha_mileages", m_gacha_mileage_group_no=group)
+    mileage = record["mileage"] if record else 0
+    if claimed_gacha_mileage(game).intersection(requested) or any(rewards[identifier]["mileage"] > mileage for identifier in requested):
+        raise GameplayError("Gacha mileage reward is not available")
+    claim_gacha_mileage(game, group, [rewards[identifier] for identifier in requested])
+    return {"m_gacha_mileage_group_no": group, "m_gacha_mileage_reward_ids": requested}
+
+
+def settle_expired_gacha_mileages(game):
+    if "m_gacha_mileages" not in game.catalog.tables:
         return []
-    steps = sorted([r for r in game.catalog.rows("m_gacha_mileage_rewards") if r["group_no"] == group], key=lambda r: r["display_order"])
-    if not steps:
-        raise GameplayError("Gacha mileage rewards are missing", 503, 5036)
-    record = find(game.state, "t_gacha_mileages", m_gacha_mileage_reward_group_no=group)
-    if record is None:
-        record = put(game.state, "t_gacha_mileages", {"m_gacha_mileage_reward_group_no": group}, {"mileage": 0})
-    before = record["mileage"]
-    period = len(steps) * game.rules["gacha_mileage_draw_interval"]
-    target = before + number(draws)
-    rewards = []
-    for i, step in enumerate(steps, 1):
-        threshold = i * game.rules["gacha_mileage_draw_interval"]
-        times = max(0, (target - threshold) // period + 1) - int(before >= threshold)
-        if times:
-            rewards.append({"content_type": step["content_type"], "content_id": step["content_id"], "amount": step["amount"] * times})
-    record["mileage"] = target % period
-    received, mailed = deliver(game, rewards)
-    return received + mailed
+    periods = gacha_mileage_periods(game)
+    claimed = claimed_gacha_mileage(game)
+    totals = {}
+    for record in rows(game.state, "t_gacha_mileages"):
+        group = record["m_gacha_mileage_group_no"]
+        period = periods.get(group)
+        if record["is_expired_received"] or period is None or not period["end_at"] or game.now <= parse_timestamp(period["end_at"]):
+            continue
+        pending = [reward for reward in gacha_mileage_rewards(game, group)
+                   if reward["mileage"] <= record["mileage"] and reward["id"] not in claimed]
+        for content in claim_gacha_mileage(game, group, pending):
+            key = content["content_type"], content["content_id"]
+            totals[key] = totals.get(key, 0) + content["amount"]
+        record["is_expired_received"] = 1
+    return [{"content_type": kind, "content_id": identifier, "amount": amount} for (kind, identifier), amount in totals.items()]

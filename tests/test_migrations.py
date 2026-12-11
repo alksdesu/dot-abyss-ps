@@ -10,9 +10,30 @@ import msgpack
 import pytest
 
 from dotabyss_ps import migrations
-from dotabyss_ps.newgame import NewGameError
+from dotabyss_ps.newgame import RECORD_REVISIONS, NewGameError, record_contract
 from test_localstate import game, local_setup, login, replace_state, saved
 from test_newgame import PC_CLIENT, PLAY_CLIENT
+
+
+RENAMED_FIELDS = {6: {"t_gacha_mileages": {"m_gacha_mileage_group_no": "m_gacha_mileage_reward_group_no"}}}
+
+
+def as_policy(state, policy):
+    names, row_fields = record_contract(policy)
+    for version in sorted(RECORD_REVISIONS, reverse=True):
+        if version <= policy:
+            break
+        for table, renames in RENAMED_FIELDS.get(version, {}).items():
+            for row in state["records"][table]["up"]:
+                for current, previous in renames.items():
+                    row[previous] = row.pop(current)
+        for table in RECORD_REVISIONS[version]["retired"]:
+            fields = {field for kinds in row_fields[table].values() for field in kinds.split()}
+            for row in state["records"][table]["up"]:
+                for field in set(row) - fields:
+                    del row[field]
+    state["records"] = {name: rows for name, rows in state["records"].items() if name in names}
+    state["policy_version"] = policy
 
 
 @pytest.fixture
@@ -21,7 +42,7 @@ def migration_setup(local_setup):
     identity, headers = login(context.client, "migrate-me")
     game(context.client, headers)
     state = json.loads(saved(context.store, identity["user_id"])["contents"])
-    state["policy_version"] = 1
+    as_policy(state, 1)
     for plan in state["records"]["t_plans"]["up"]:
         plan["step"] += 1
     state["records"]["t_prologue_tutorials"]["up"] = []
@@ -177,7 +198,7 @@ def test_backup_failure_leaves_state_unchanged(migration_setup, monkeypatch):
 def test_future_policy_does_not_silently_retarget_this_migration(migration_setup, monkeypatch):
     context = migration_setup
     before = saved(context.store, context.identity["user_id"])
-    monkeypatch.setattr(migrations, "POLICY_VERSION", 6)
+    monkeypatch.setattr(migrations, "POLICY_VERSION", migrations.TARGET_POLICY_VERSION + 1)
     with pytest.raises(NewGameError, match="reviewed"):
         run(context, apply=True)
     assert saved(context.store, context.identity["user_id"]) == before
@@ -326,7 +347,7 @@ def test_missing_registered_edge_cannot_commit_a_partial_chain(migration_setup, 
     assert not (context.store.path.parent / "migration-backups").exists()
 
 
-@pytest.mark.parametrize("target", [1, 6, True])
+@pytest.mark.parametrize("target", [1, migrations.TARGET_POLICY_VERSION + 1, True])
 def test_unregistered_target_policy_is_rejected(migration_setup, target):
     context = migration_setup
     before = saved(context.store, context.identity["user_id"])
@@ -390,4 +411,63 @@ def test_invalid_idle_progress_is_not_repaired_or_written(migration_setup, field
     with pytest.raises(NewGameError):
         migrations.migrate_profile(context.store.path, "migrate-me", apply=True, target_policy=4)
     assert saved(context.store, context.identity["user_id"]) == before
+    assert not (context.store.path.parent / "migration-backups").exists()
+
+
+@pytest.fixture
+def policy_5_save(local_setup):
+    context = local_setup
+    identity, headers = login(context.client, "migrate-me")
+    game(context.client, headers)
+    state = json.loads(saved(context.store, identity["user_id"])["contents"])
+    as_policy(state, 5)
+    profile = identity["user_id"]
+    state["records"]["t_gacha_mileages"]["up"] = [{"id": 4, "m_gacha_mileage_reward_group_no": 3, "mileage": 7}]
+    state["records"]["t_idle_exploration_map_areas"]["up"] = [
+        {"id": 2, "user_id": profile, "m_idle_exploration_map_area_id": 101, "difficulty": 2}]
+    state["records"]["t_tryout_quests"]["up"] = [
+        {"id": 6, "user_id": profile, "m_tryout_quest_id": 5, "status": 99, "high_score": 9}]
+    replace_state(context.store, profile, state)
+    context.identity, context.headers, context.legacy = identity, headers, state
+    return context
+
+
+def test_sortie_and_mileage_records_follow_the_current_client(policy_5_save):
+    context = policy_5_save
+    profile = context.identity["user_id"]
+    before = saved(context.store, profile)
+    assert context.client.get("/api/user", headers=context.headers).status_code == 409
+    preview = migrations.migrate_profile(context.store.path, "migrate-me", target_policy=6)
+    assert preview["status"] == "ready" and preview["from_policy"] == 5 and preview["to_policy"] == 6
+    assert preview["actions"] == [{"from_policy": 5, "to_policy": 6, "action": "add_sortie_party_and_mileage_records"}]
+    assert saved(context.store, profile) == before
+    result = migrations.migrate_profile(context.store.path, "migrate-me", apply=True, target_policy=6)
+    assert json.loads(Path(result["backup"]).read_text())["game_state"] == before
+    expected = copy.deepcopy(context.legacy)
+    expected["policy_version"] = 6
+    for name in RECORD_REVISIONS[6]["added"]:
+        expected["records"][name] = {"up": [], "down": []}
+    expected["records"]["t_gacha_mileages"]["up"] = [{"id": 4, "mileage": 7, "m_gacha_mileage_group_no": 3, "is_expired_received": 0}]
+    expected["records"]["t_idle_exploration_map_areas"]["up"][0]["last_sortie_party_no"] = 0
+    expected["records"]["t_tryout_quests"]["up"][0]["last_party_no"] = 1
+    after = saved(context.store, profile)
+    assert json.loads(after["contents"]) == expected
+    assert migrations.migrate_profile(context.store.path, "migrate-me", apply=True, target_policy=6)["status"] == "unchanged"
+    assert saved(context.store, profile) == after
+
+
+@pytest.mark.parametrize("damage", ["extra_table", "current_row"])
+def test_saves_mixing_both_record_contracts_are_refused(policy_5_save, damage):
+    context = policy_5_save
+    profile = context.identity["user_id"]
+    state = copy.deepcopy(context.legacy)
+    if damage == "extra_table":
+        state["records"]["t_last_sortie_parties"] = {"up": [], "down": []}
+    else:
+        state["records"]["t_tryout_quests"]["up"][0]["last_party_no"] = 1
+    replace_state(context.store, profile, state)
+    before = saved(context.store, profile)
+    with pytest.raises(NewGameError):
+        migrations.migrate_profile(context.store.path, "migrate-me", apply=True, target_policy=6)
+    assert saved(context.store, profile) == before
     assert not (context.store.path.parent / "migration-backups").exists()

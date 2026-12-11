@@ -208,10 +208,13 @@ def test_generator_rejects_unknown_profile_without_output(manifest_case):
 def test_server_only_bindings_record_column_contracts(manifest_case):
     root, manifest, _ = manifest_case
     binding = next(iter(manifest["server_master_bindings"].values()))
-    binding["fields"][0]["type"] = "string"
+    binding["fields"][0]["type"] = "float"
     save_manifest(manifest_case)
     with pytest.raises(releases.ReleaseManifestError, match="field contract"):
         releases.load_manifest(root)
+    binding["fields"][0]["type"] = "string"
+    save_manifest(manifest_case)
+    assert releases.load_manifest(root)["server_master_bindings"]
 
 
 def test_supported_pc_identity_is_derived_and_round_trips(manifest_case):

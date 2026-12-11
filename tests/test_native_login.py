@@ -1,10 +1,8 @@
-import json
-from pathlib import Path
-
 import msgpack
 import pytest
 from fastapi.testclient import TestClient
 
+from client_protocol import field_names
 from dotabyss_ps.app import Settings, create_app
 
 
@@ -40,17 +38,29 @@ def test_native_login_reuses_local_identity_and_session(setup):
         assert db.execute("SELECT COUNT(*) FROM sessions").fetchone()[0] == 1
 
 
-def test_native_login_fields_match_apk_response_dto(setup):
+def test_native_login_fields_match_client_response_dto(setup):
     _, _, client, _, headers = setup
     contents = client.post("/login", json={}, headers=headers).json()["contents"]
-    document = json.loads((Path(__file__).parents[1] / "artifacts/protocol.json").read_text(encoding="utf-8"))
-    typedef = next(item for item in document["types"] if item["full_name"] == "Il2CppProject.Api.RootLoginResponseEntity")
-    assert set(contents) == {field["name"] for field in typedef["fields"]} | {"ban_warning"}
+    assert set(contents) == field_names("Project.Api.RootLoginResponseEntity")
     assert contents["ban_warning"] is None
     assert type(contents["user_id"]) is int
     assert type(contents["token_status"]) is int
     assert isinstance(contents["token"], str)
     assert isinstance(contents["uuid"], str)
+
+
+def test_native_login_accepts_the_uuid_the_native_client_sends(setup):
+    client, login, headers = setup[2], setup[3], setup[4]
+    body = {"token": login["contents"]["uuid"], "token_status": 0, "token_object": "", "token_key_id": "", "terms_agreements": []}
+    response = client.post("/login", json=body, headers=headers)
+    assert response.status_code == 200
+    assert response.json()["contents"] == login["contents"]
+
+
+def test_native_login_rejects_the_uuid_of_another_profile(setup):
+    client, headers = setup[2], setup[4]
+    another = client.post("/local/login", json={"profile": "another"}).json()
+    assert client.post("/login", json={"token": another["contents"]["uuid"]}, headers=headers).status_code == 400
 
 
 @pytest.mark.parametrize("token", [None, ""])

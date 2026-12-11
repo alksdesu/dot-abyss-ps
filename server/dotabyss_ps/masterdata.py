@@ -14,6 +14,7 @@ import msgpack
 from .storage import Store
 
 MAX_PAYLOAD_BYTES = 64 * 1024 * 1024
+MAX_SCHEMA_BYTES = 2 * 1024 * 1024
 INTEGER_RANGES = {"int": (-(2**31), 2**31 - 1), "long": (-(2**63), 2**63 - 1)}
 
 
@@ -187,25 +188,44 @@ class MasterCatalog:
         report = inspect_payload(payload, schema)
         report["source"] = source
         report["payload_path"] = f"master/blobs/{report['sha256']}.msgpack"
-        path = self._path(report["payload_path"])
-        path.parent.mkdir(parents=True, exist_ok=True)
-        if path.exists():
-            if hashlib.sha256(path.read_bytes()).hexdigest() != report["sha256"]:
-                raise MasterDataError("An existing immutable master blob is corrupt")
-        else:
-            temporary = None
-            try:
-                with tempfile.NamedTemporaryFile(dir=path.parent, delete=False, suffix=".partial") as file:
-                    temporary = Path(file.name)
-                    file.write(payload)
-                    file.flush()
-                    os.fsync(file.fileno())
-                os.replace(temporary, path)
-            finally:
-                if temporary and temporary.exists():
-                    temporary.unlink()
+        self._write_immutable(report["payload_path"], payload, report["sha256"])
+        self._write_immutable(self._schema_path(report["schema_sha256"]), canonical_json(schema), report["schema_sha256"])
         self.store.save_master(report)
         return self.store.master(report["revision"])
+
+    @staticmethod
+    def _schema_path(digest: str) -> str:
+        return f"master/schemas/{digest}.json"
+
+    def _write_immutable(self, relative: str, content: bytes, digest: str) -> None:
+        path = self._path(relative)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.exists():
+            if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
+                raise MasterDataError("An existing immutable master file is corrupt")
+            return
+        temporary = None
+        try:
+            with tempfile.NamedTemporaryFile(dir=path.parent, delete=False, suffix=".partial") as file:
+                temporary = Path(file.name)
+                file.write(content)
+                file.flush()
+                os.fsync(file.fileno())
+            os.replace(temporary, path)
+        finally:
+            if temporary and temporary.exists():
+                temporary.unlink()
+
+    def staged_schema(self, digest: str) -> dict | None:
+        path = self._path(self._schema_path(digest))
+        if not path.is_file():
+            return None
+        if path.stat().st_size > MAX_SCHEMA_BYTES:
+            raise MasterDataError("A staged master schema exceeds its size limit")
+        content = path.read_bytes()
+        if hashlib.sha256(content).hexdigest() != digest:
+            raise MasterDataError("A staged master schema is corrupt")
+        return json.loads(content)
 
     def checked(self, revision: str) -> tuple[dict, Path]:
         record, _ = self.read(revision)

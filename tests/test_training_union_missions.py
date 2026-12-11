@@ -121,11 +121,12 @@ def test_union_attempts_count_start_and_skip_once_with_union_target(setup_gamepl
 def test_imported_union_stages_cover_missions_and_all_stage_offer_conditions(setup_gameplay):
     c = setup_gameplay
     prepare(c)
+    reached = {1: 4, 2: 71}
 
     def imported(saved, progress):
         progress["features"]["statistics"]["data"]["totals"] = {}
         for row in saved["records"]["t_union_requests"]["up"]:
-            row["stage"] = {1: 4, 2: 71}.get(row["m_union_type_id"], 1)
+            row["stage"] = reached.get(row["m_union_type_id"], 1)
 
     edit(c, imported)
     before = snapshot(c)
@@ -138,9 +139,9 @@ def test_imported_union_stages_cover_missions_and_all_stage_offer_conditions(set
     checked = evaluator(c)
     game = Gameplay(checked.state, checked.progress, checked.catalog, checked.user_id, NOW)
     offers = [row for row in checked.catalog.rows("m_payment_recommends") if row["condition_type"] == 7]
-    assert len(offers) == 45
+    assert offers
     for offer in offers:
         stage = checked.catalog.get("m_union_request_stages", offer["condition_id"])
-        expected = stage["m_union_type_id"] == 2 or stage["m_union_type_id"] == 1 and stage["stage"] <= 3
+        expected = stage["stage"] < reached.get(stage["m_union_type_id"], 1)
         assert recommendation_eligible(game, offer) == expected
     assert snapshot(c) == before

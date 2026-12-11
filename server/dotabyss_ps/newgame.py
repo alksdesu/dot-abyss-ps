@@ -9,7 +9,8 @@ from .gameplay_content import EQUIPMENT_LIMIT
 from .gameplay_records import OPTIONAL_ROW_FIELDS, validate_optional_records, identity_field
 from .release_manifest import load_manifest
 
-POLICY_VERSION = 5
+POLICY_VERSION = 6
+POLICY_VERSIONS = range(1, POLICY_VERSION + 1)
 SUPPORTED_CLIENTS = tuple(load_manifest()["supported_clients"])
 SUPPORTED_CLIENT = SUPPORTED_CLIENTS[0]
 LOCAL_BUILDING_IDS = (100, 200, 300, 500, 1000)
@@ -63,6 +64,7 @@ t_tryout_quests t_nethers t_nether_items t_nether_lock_items t_nether_codes t_le
 t_feature_locks t_feature_tips t_prologue_tutorials t_feature_tutorials t_novel_homes
 t_visitors t_payment_subscription_benefits t_vip_ranks t_configs t_payment_dmm_currencies
 t_payment_googleplay_currencies t_payment_appstore_currencies t_payment_currency_debts
+t_last_sortie_parties t_encounter_campaigns t_gacha_mileage_rewards t_gacha_exec_rights t_free_currency_debts
 """.split()
 
 ROW_FIELDS = {
@@ -95,10 +97,32 @@ ROW_FIELDS = {
         "string": "exploring_start_at",
     },
 }
+# Per policy: the record tables it introduced and the row layouts it retired, so older saves still validate before migrating.
+RECORD_REVISIONS = {
+    6: {
+        "added": ("t_last_sortie_parties", "t_encounter_campaigns", "t_gacha_mileage_rewards", "t_gacha_exec_rights",
+                  "t_free_currency_debts"),
+        "retired": {
+            "t_gacha_mileages": {"long": "id", "int": "m_gacha_mileage_reward_group_no mileage"},
+            "t_idle_exploration_map_areas": {"long": "id user_id m_idle_exploration_map_area_id", "int": "difficulty"},
+            "t_tryout_quests": {"long": "id user_id m_tryout_quest_id", "int": "status high_score"},
+        },
+    },
+}
 
 
 class NewGameError(ValueError):
     pass
+
+
+def record_contract(policy_version: int) -> tuple[frozenset, dict]:
+    names, row_fields = set(RECORD_NAMES), dict(ROW_FIELDS)
+    for version in sorted(RECORD_REVISIONS, reverse=True):
+        if version <= policy_version:
+            break
+        names.difference_update(RECORD_REVISIONS[version]["added"])
+        row_fields.update(RECORD_REVISIONS[version]["retired"])
+    return frozenset(names), row_fields
 
 
 def integer(value: Any, name: str, *, bits: int = 32, minimum: int = 0, unsigned: bool = False) -> int:
@@ -311,19 +335,20 @@ def build_initial_state(master_rows: dict[str, list], schema: dict, user_id: int
 def validate_saved_state(state: dict, *, policy_version: int = POLICY_VERSION) -> None:
     if not isinstance(state, dict) or set(state) != {"policy_version", "records", "unresolved_initial_contents"}:
         raise NewGameError("Invalid stored new-game state")
-    if policy_version not in (1, 2, 3, 4, 5) or type(state["policy_version"]) is not int or state["policy_version"] != policy_version:
+    if policy_version not in POLICY_VERSIONS or type(state["policy_version"]) is not int or state["policy_version"] != policy_version:
         raise NewGameError("Unsupported stored new-game policy")
+    record_names, row_fields = record_contract(policy_version)
     records = state["records"]
-    if not isinstance(records, dict) or set(records) != set(RECORD_NAMES):
+    if not isinstance(records, dict) or set(records) != record_names:
         raise NewGameError("Stored record collections do not match the client contract")
     owners = set()
     for name, container in records.items():
         if not isinstance(container, dict) or set(container) != {"up", "down"} or container["down"] != []:
             raise NewGameError(f"{name}: expected a complete record snapshot")
         rows = container["up"]
-        if not isinstance(rows, list) or len(rows) > 10000 or (rows and name not in ROW_FIELDS):
+        if not isinstance(rows, list) or len(rows) > 10000 or (rows and name not in row_fields):
             raise NewGameError(f"{name}: unsupported stored records")
-        fields = {field: kind for kind, names in ROW_FIELDS.get(name, {}).items() for field in names.split()}
+        fields = {field: kind for kind, names in row_fields.get(name, {}).items() for field in names.split()}
         identities = set()
         for row in rows:
             if not isinstance(row, dict) or set(row) != set(fields):
@@ -382,7 +407,8 @@ def validate_saved_state(state: dict, *, policy_version: int = POLICY_VERSION) -
             identities.add(identity)
             if "user_id" in row:
                 owners.add(row["user_id"])
-        master_field = {"t_chapter_quests": "m_chapter_quest_id", "t_gachas": "m_gacha_id"}.get(name, next((field for field in fields if field.startswith("m_")), None))
+        master_field = {"t_chapter_quests": "m_chapter_quest_id", "t_gachas": "m_gacha_id",
+                        "t_gacha_mileage_rewards": "m_gacha_mileage_reward_id"}.get(name, next((field for field in fields if field.startswith("m_")), None))
         repeatable = {"t_limited_items", "t_building_skills", "t_exploration_party_mana_gems", "t_weapons", "t_armors", "t_accessories", "t_weapon_enchantments", "t_armor_enchantments", "t_accessory_enchantments", "t_appraisal_result_pools", "t_disaster_slots", "t_disaster_parties", "t_idle_exploration_encounters", "t_nether_items", "t_nether_lock_items", "t_nether_codes"}
         repeatable.update({"t_event_stage_effect_levels", "t_event_timed_parameters", "t_event_battle_stats", "t_event_bonus_quest_stages", "t_idle_exploration_encounter_campaign_quests"})
         if master_field and name not in repeatable and len({row[master_field] for row in rows}) != len(rows):
@@ -411,6 +437,11 @@ def validate_saved_state(state: dict, *, policy_version: int = POLICY_VERSION) -
                 datetime.fromisoformat(idle["exploring_start_at"].replace("Z", "+00:00"))
             except ValueError as exc:
                 raise NewGameError("Stored idle exploration start time is invalid") from exc
+    sorties = records.get("t_last_sortie_parties", {"up": []})["up"]
+    if len({row["quest_category"] for row in sorties}) != len(sorties) or any(not 1 <= row["last_party_no"] <= 100 for row in sorties):
+        raise NewGameError("Stored sortie party memory is invalid")
+    if any(row.get("is_expired_received", 0) not in (0, 1) for row in records["t_gacha_mileages"]["up"]):
+        raise NewGameError("Stored gacha mileage flags are invalid")
     status = single(records["t_statuses"]["up"], "Stored user status")
     profile = single(records["t_profiles"]["up"], "Stored profile")
     characters = records["t_characters"]["up"]
@@ -471,6 +502,6 @@ def login_announcement_contents(state: dict) -> dict:
         **common_contents(state),
         "login_bonus_list": {"daily": [], "special": [], "special_condition": []},
         "announcement_ids": [], "friend_point_data": {"follow_count": 0, "get_friend_point": 0},
-        "expired_limited_items": [], "expires_soon_t_limited_item_ids": [], "has_new_shop": 0,
+        "expired_limited_items": [], "expires_soon_t_limited_item_ids": [], "has_new_shop": 0, "unread_m_home_pv_ids": [],
         "t_login_thirty_days_bonuses": [], "t_login_limited_bonuses": [],
     }

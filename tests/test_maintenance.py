@@ -1,10 +1,8 @@
-import json
-from pathlib import Path
-
 import msgpack
 import pytest
 from fastapi.testclient import TestClient
 
+from client_protocol import field_names
 from dotabyss_ps.app import MAX_BODY_BYTES, Settings, create_app
 
 
@@ -33,10 +31,8 @@ def test_maintenance_is_public_and_matches_native_schema(setup, method):
     assert isinstance(payload["timestamp"], int)
     assert payload["errors"]["code"] == 0
     assert payload["contents"] == {"maintenance_type": "", "message": {"title": "", "message": ""}, "is_debug_user": False, "configs": []}
-    document = json.loads((Path(__file__).parents[1] / "artifacts/protocol.json").read_text(encoding="utf-8"))
-    types = {item["name"]: item for item in document["types"] if item["namespace"] == "Il2CppProject.Api"}
-    assert set(payload["contents"]) == {field["name"] for field in types["RootMaintenanceResponseEntity"]["fields"]}
-    assert set(payload["contents"]["message"]) == {field["name"] for field in types["MaintenanceMessageEntity"]["fields"]}
+    assert set(payload["contents"]) == field_names("Project.Api.RootMaintenanceResponseEntity")
+    assert set(payload["contents"]["message"]) == field_names("Project.Api.MaintenanceMessageEntity")
 
 
 @pytest.mark.parametrize("method", ["GET", "POST"])

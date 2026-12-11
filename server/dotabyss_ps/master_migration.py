@@ -37,14 +37,13 @@ def _ids(tables: dict, schema: dict, name: str) -> set:
     return {row[index] for row in tables[name] if len(row) > index}
 
 
-def removed_rows(source: dict, target: dict, schema: dict) -> dict[str, set]:
+def removed_rows(source: dict, target: dict, source_schema: dict, target_schema: dict) -> dict[str, set]:
     removed = {}
-    for name in schema["tables"]:
+    for name in source_schema["tables"]:
         if name not in source:
             continue
-        if name not in target:
-            raise MasterMigrationError("Target master dropped a required table: " + name)
-        gone = _ids(source, schema, name) - _ids(target, schema, name)
+        kept = _ids(target, target_schema, name) if name in target_schema["tables"] else set()
+        gone = _ids(source, source_schema, name) - kept
         if gone:
             removed[name] = gone
     return removed
@@ -98,7 +97,7 @@ def _backup(database: Path, source: str, target: str) -> Path:
     return path
 
 
-def migrate(data_dir: Path, target: str, *, schema_path: Path, apply: bool = False) -> dict:
+def migrate(data_dir: Path, target: str, *, schema_path: Path, source_schema_path: Path | None = None, apply: bool = False) -> dict:
     data_dir = Path(data_dir).resolve()
     database = data_dir / "local.sqlite3"
     if not database.is_file():
@@ -122,10 +121,19 @@ def migrate(data_dir: Path, target: str, *, schema_path: Path, apply: bool = Fal
     try:
         if inspect_payload(target_payload, schema)["revision"] != target:
             raise MasterMigrationError("The schema file does not describe the target master")
-        inspect_payload(source_payload, schema)
     except MasterDataError as error:
-        raise MasterMigrationError("The target master uses another table layout; a schema migration is required: " + str(error)) from error
-    removed = removed_rows(_tables(source_payload), _tables(target_payload), schema)
+        raise MasterMigrationError("The schema file does not describe the target master: " + str(error)) from error
+    try:
+        staged = (json.loads(Path(source_schema_path).read_text(encoding="utf-8")) if source_schema_path is not None
+                  else catalog.staged_schema(active["schema_sha256"]))
+        source_schema = staged or schema
+        described = inspect_payload(source_payload, source_schema)["revision"]
+    except MasterDataError as error:
+        raise MasterMigrationError("The active master uses another table layout; pass the schema it was staged with as --from-schema: "
+                                   + str(error)) from error
+    if staged is not None and described != active["revision"]:
+        raise MasterMigrationError("The source schema file does not describe the active master")
+    removed = removed_rows(_tables(source_payload), _tables(target_payload), source_schema, schema)
     with store.connection() as db:
         bound = _bound_rows(db, active["revision"])
         other = {name: db.execute(f"SELECT COUNT(*) FROM {name} WHERE master_revision<>?", (active["revision"],)).fetchone()[0]
@@ -166,11 +174,13 @@ def main() -> None:
     parser.add_argument("--data-dir", type=Path)
     parser.add_argument("--to", required=True, help="staged master revision to activate")
     parser.add_argument("--schema", type=Path)
+    parser.add_argument("--from-schema", type=Path, help="schema the active master was staged with, when its table layout differs")
     parser.add_argument("--apply", action="store_true")
     args = parser.parse_args()
     try:
         result = migrate(args.data_dir if args.data_dir is not None else default_data_dir(), args.to,
-                         schema_path=args.schema if args.schema is not None else default_schema_path(), apply=args.apply)
+                         schema_path=args.schema if args.schema is not None else default_schema_path(),
+                         source_schema_path=args.from_schema, apply=args.apply)
     except (MasterMigrationError, OSError, sqlite3.Error, ValueError) as error:
         parser.exit(1, "Master migration failed: " + str(error) + "\n")
     print(json.dumps(result, ensure_ascii=False, indent=2))

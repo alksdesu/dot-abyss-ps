@@ -38,6 +38,13 @@ def prepare_encounters(game):
     daily_supply(game, 14, game.rules["encounter_daily_recoveries"])
 
 
+def encounter_options(game, group_id, enemy_level):
+    options = [row for row in game.catalog.rows("m_idle_exploration_encounters") if row["group_id"] == group_id and row["weight"] > 0]
+    # Reopened campaigns predate later level caps, so players past a group's last tier meet that tier.
+    level = min(enemy_level, max((row["border_enemy_level_high"] for row in options), default=enemy_level))
+    return [row for row in options if row["border_enemy_level_low"] <= level <= row["border_enemy_level_high"]]
+
+
 def settle_encounters(game):
     from .gameplay_encounter_campaign import clip_expiration, generation_settings, register_encounter, settle_campaigns
 
@@ -75,11 +82,7 @@ def settle_encounters(game):
         ticks = max(0, int((end - cursor).total_seconds()) // interval)
         if not ticks:
             continue
-        options = [row for row in game.catalog.rows("m_idle_exploration_encounters")
-                   if row["group_id"] == rule["m_idle_exploration_encount_group_id"]
-                   and row["border_enemy_level_low"] <= level["enemy_level"] <= row["border_enemy_level_high"] and row["weight"] > 0]
-        if campaign:
-            options = campaign[2]
+        options = campaign[2] if campaign else encounter_options(game, rule["m_idle_exploration_encount_group_id"], level["enemy_level"])
         for tick in range(ticks, max(0, ticks - capacity), -1):
             if len(records) >= capacity or not options:
                 break

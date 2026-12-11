@@ -13,6 +13,7 @@ from dotabyss_ps.gameplay_idle import (
 from dotabyss_ps.gameplay_records import find, put, rows
 from dotabyss_ps.gameplay_shop import purchase, vip_record
 from dotabyss_ps.gameplay_story_progress import clear_quest, sequences, update_sequence
+from dotabyss_ps.gameplay_story_state import COMPLETED_SEQUENCE
 from test_gameplay import NOW, gameplay_master
 from test_newgame import make_state
 
@@ -106,14 +107,20 @@ def test_capacity_reduction_withdraws_dispatch_preserving_team_and_remainder(gam
 
 
 def story_before_level_up(game):
-    quests = sorted((row for row in game.catalog.rows("m_chapter_quests") if row["m_chapter_area_id"] in (101, 102, 103)),
+    needed = next(row["require_point"] for row in game.catalog.rows("m_idle_exploration_levels") if row["level"] == 2)
+    areas, points = [], 0
+    for area in sorted(game.catalog.rows("m_chapter_areas"), key=lambda row: row["id"]):
+        if points < needed and area["exploration_point"]:
+            areas.append(area["id"])
+            points += area["exploration_point"]
+    quests = sorted((row for row in game.catalog.rows("m_chapter_quests") if row["m_chapter_area_id"] in areas),
                     key=lambda row: (row["m_chapter_area_id"], row["progress_order"]))
     last = quests[-1]
     for quest in quests:
         area = game.catalog.get("m_chapter_areas", quest["m_chapter_area_id"])
         put(game.state, "t_chapter_quests", {"m_chapter_quest_id": quest["id"]}, {
             "m_chapter_id": area["m_chapter_id"], "m_chapter_area_id": area["id"],
-            "sequence": len(sequences(game, quest["id"])) + int(quest != last)})
+            "sequence": len(sequences(game, quest["id"])) if quest is last else COMPLETED_SEQUENCE})
     return last["id"]
 
 
@@ -123,12 +130,14 @@ def test_story_level_increase_keeps_old_ticks_and_uses_new_rewards_afterwards(ga
     dispatch(game)
     assert status(game)["level"] == 1
     game.now = NOW + timedelta(seconds=901)
+    row = find(game.state, "t_chapter_quests", m_chapter_quest_id=quest_id)
     if entry == "clear":
         clear_quest(game, {"m_chapter_quest_id": quest_id})
     elif entry == "sequence":
-        update_sequence(game, {"m_chapter_quest_id": quest_id, "sequence": 2})
+        update_sequence(game, {"m_chapter_quest_id": quest_id, "sequence": row["sequence"] + 1})
+        clear_quest(game, {"m_chapter_quest_id": quest_id})
     else:
-        find(game.state, "t_chapter_quests", m_chapter_quest_id=quest_id)["sequence"] = 2
+        row["sequence"] = COMPLETED_SEQUENCE
         world(game)
     assert status(game)["level"] == 2
     reward = receive(game, {})

@@ -3,12 +3,13 @@ import json
 
 from dotabyss_ps.gameplay_catalog import GameplayCatalog
 from test_economy_features import give
-from test_gameplay import call, gameplay_master, party_body, setup_gameplay, snapshot
+from test_gameplay import call, gameplay_master, party_body, setup_gameplay, skip_tutorial, snapshot
 from test_permanent_features import records
 
 
 def test_party_copy_preserves_destination_profile_and_separates_records(setup_gameplay):
     c = setup_gameplay
+    skip_tutorial(c)
     (c.settings.data_dir / "gameplay-rules.json").write_text(json.dumps({"party_slots": 5}), encoding="utf-8")
     call(c, "api/party/exploration/edit", party_body())
     call(c, "api/party/exploration/edit/profile", {"party_no": 2, "name": "Second", "icon_1": 1, "icon_2": 0, "icon_3": 0})
@@ -61,6 +62,7 @@ def test_party_slots_and_invalid_profiles(setup_gameplay):
 
 def test_presets_have_distinct_parents_survive_edits_and_delete_children(setup_gameplay):
     c = setup_gameplay
+    skip_tutorial(c)
     (c.settings.data_dir / "gameplay-rules.json").write_text(json.dumps({"party_slots": 5}), encoding="utf-8")
     call(c, "api/party/exploration/edit", party_body())
     source = records(c)["t_exploration_parties"]["up"][0]

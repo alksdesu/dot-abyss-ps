@@ -118,7 +118,7 @@ class Missions:
             if mission["mission_type"] in (4, 5, 6, 8) and term:
                 value = self.catalog.get("m_mission_terms", term).get("start_at")
                 if value:
-                    start = date.fromisoformat(value[:10])
+                    start = parse_timestamp(value).date()
             mode = aggregation_mode(situation)
             value = statistic_value(self.progress, self.now, mission, mode=mode, start=start, data=self.statistics)
             return value if situation in TIME_SITUATIONS else value or 0

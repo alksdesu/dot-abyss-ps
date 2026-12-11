@@ -1,9 +1,10 @@
 import copy
 import json
 from collections import Counter
+from datetime import timedelta
 
 from dotabyss_ps.gameplay_battle_rewards import settle_battle
-from dotabyss_ps.gameplay_catalog import GameplayCatalog
+from dotabyss_ps.gameplay_catalog import GameplayCatalog, parse_timestamp
 from dotabyss_ps.gameplay_missions import Missions
 from dotabyss_ps.gameplay_records import put
 from test_battle_rewards import clear_result, reward_game, reward_master, session
@@ -67,16 +68,20 @@ def test_existing_completed_quests_contribute_without_a_new_counter_or_reward(se
 
 def test_enemy_type_mission_uses_job_identity_and_settlement_is_idempotent(reward_game):
     game = reward_game
-    matching = next(row for row in game.catalog.rows("m_enemies") if row["m_job_id"] == 2029000)
+    mission = next(row for row in game.catalog.rows("m_missions") if row["situation_type"] == 140001 and row["m_mission_pass_id"])
+    season = game.catalog.get("m_mission_passes", mission["m_mission_pass_id"])
+    game.now = parse_timestamp(season["start_at"]) + timedelta(days=1)
+    Missions(game.state, game.progress, game.catalog, game.now, game.user_id)
+    matching = next(row for row in game.catalog.rows("m_enemies") if row["m_job_id"] == mission["target_id"])
     battle = session(game)
     for enemy in battle["stage_detail"]["enemies"]:
         enemy["m_enemy_id"] = matching["id"]
     body = clear_result(battle)
     settle_battle(game, battle, body)
     evaluator = Missions(game.state, game.progress, game.catalog, game.now, game.user_id)
-    assert evaluator.value(game.catalog.get("m_missions", 60007)) == 2
+    assert evaluator.value(mission) == 2
     counts = game.progress["features"]["statistics"]["data"]["totals"]
-    assert counts["140000:0:0"] == counts["140001:2029000:0"] == 2
+    assert counts["140000:0:0"] == counts[f"140001:{mission['target_id']}:0"] == 2
     assert f"140001:{matching['id']}:0" not in counts
     before = copy.deepcopy((game.state, game.progress))
     settle_battle(game, battle, body)

@@ -12,6 +12,7 @@ import msgpack
 from .gameplay_rules import load_rules
 from .masterdata import MAX_PAYLOAD_BYTES, MasterDataError, canonical_json, inspect_payload, unique_map
 from .admin_master import apply_overrides, fingerprint, read_overrides
+from .server_master_bindings import SERVER_TABLES
 
 
 OPEN_DATE = "2020-01-01 00:00:00"
@@ -23,6 +24,8 @@ END_FIELDS = {"end_at", "close_at"}
 def reopened_tables(tables, schema, rules, campaign_id=0):
     result = dict(tables)
     columns = {name: [field["name"] for field in fields] for name, fields in schema["tables"].items()}
+    columns.update({name: [field["name"] for field in binding["fields"]] for name, binding in SERVER_TABLES.items()
+                    if name in tables and name not in columns})
 
     def rows(name):
         return [dict(zip(columns[name], row)) for row in result.get(name, [])] if name in columns else []
@@ -33,6 +36,8 @@ def reopened_tables(tables, schema, rules, campaign_id=0):
     gacha_ids = {row["m_gacha_group_id"] for row in events} - {0}
     term_groups = {row["m_mission_term_category_group"] for row in events} - {0}
     token_ids = {row["m_gacha_token_id"] for row in rows("m_gachas") if row.get("m_gacha_group_id") in gacha_ids and row.get("m_gacha_token_id")}
+    mileage_groups = {row["m_gacha_mileage_group_no"] for row in rows("m_gachas")
+                      if row.get("m_gacha_group_id") in gacha_ids and row.get("m_gacha_mileage_group_no")}
     campaign_terms = {row["m_mission_term_id"] for row in rows("m_encounter_campaigns")} if rules["event_open_all"] else set()
     campaigns = rows("m_encounter_campaigns")
     recommend_ids = set()
@@ -66,6 +71,7 @@ def reopened_tables(tables, schema, rules, campaign_id=0):
                         or name == "m_gacha_groups" and row["id"] in gacha_ids
                         or name == "m_gachas" and row.get("m_gacha_group_id") in gacha_ids
                         or name == "m_gacha_tokens" and row["id"] in token_ids
+                        or name == "m_gacha_mileages" and row["m_gacha_mileage_group_no"] in mileage_groups
                         or name == "m_encounter_campaigns" and rules["event_open_all"]
                         or name == "m_payment_recommends" and row["id"] in recommend_ids)
             if not selected:

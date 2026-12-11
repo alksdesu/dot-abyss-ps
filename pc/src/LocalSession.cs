@@ -108,27 +108,14 @@ internal sealed class LocalSession : IDisposable
         response.EnsureSuccessStatusCode();
     }
 
-    internal GameLoginData AuthenticateGameLogin()
+    internal void VerifyGameLogin(long userId, string? uuid, string? token, int tokenStatus, string? serverTime)
     {
         var identity = Get();
-        using var request = Authenticated(HttpMethod.Post, "/login", new { token = identity.Token });
-        using var response = client.SendAsync(request).ConfigureAwait(false).GetAwaiter().GetResult();
-        response.EnsureSuccessStatusCode();
-        using var document = JsonDocument.Parse(response.Content.ReadAsStringAsync().ConfigureAwait(false).GetAwaiter().GetResult());
-        var root = document.RootElement;
-        ValidateEnvelope(root);
-        var contents = root.GetProperty("contents");
-        if (contents.GetProperty("user_id").GetInt64() != identity.UserId
-            || contents.GetProperty("uuid").GetString() != identity.Uuid
-            || contents.GetProperty("token").GetString() != identity.Token
-            || root.GetProperty("api_token").GetString() != identity.ApiToken
-            || contents.GetProperty("token_status").GetInt32() != 0)
+        if (userId != identity.UserId || uuid != identity.Uuid || token != identity.Token || tokenStatus != 0)
             throw new InvalidDataException("Game login did not preserve the established local identity.");
-        var serverTime = root.GetProperty("server_time").GetString();
         if (!DateTimeOffset.TryParseExact(serverTime, new[] { "yyyy-MM-dd'T'HH:mm:sszzz", "yyyy-MM-dd HH:mm:ss" }, CultureInfo.InvariantCulture,
                 DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out _))
             throw new InvalidDataException("Game login returned an invalid server time.");
-        return new GameLoginData(identity.UserId, identity.Uuid, serverTime!);
     }
 
     private HttpRequestMessage Authenticated(HttpMethod method, string path, object? payload = null)
@@ -169,4 +156,3 @@ internal sealed class LocalSession : IDisposable
 }
 
 internal sealed record SessionData(long UserId, string Uuid, string Token, string ApiToken);
-internal sealed record GameLoginData(long UserId, string Uuid, string ServerTime);

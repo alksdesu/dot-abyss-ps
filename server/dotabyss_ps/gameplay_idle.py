@@ -18,6 +18,15 @@ def status(game):
     return rows(game.state, "t_idle_exploration_statuses")[0]
 
 
+def open_area(game, area_id, difficulty):
+    record = find(game.state, "t_idle_exploration_map_areas", m_idle_exploration_map_area_id=area_id)
+    if record is None:
+        record = put(game.state, "t_idle_exploration_map_areas", {"m_idle_exploration_map_area_id": area_id},
+                     {"difficulty": difficulty, "last_sortie_party_no": 0}, game.user_id)
+    record["difficulty"] = max(record["difficulty"], difficulty)
+    return record
+
+
 def progress(game):
     data = feature_data(game, "idle")
     if not data:
@@ -67,9 +76,7 @@ def reconcile(game, *, settle_pending=True):
     for identifier in sorted(unlocked):
         difficulty = game.catalog.get("m_idle_exploration_map_area_difficulties", identifier)
         area = game.catalog.get("m_idle_exploration_map_areas", difficulty["m_idle_exploration_map_area_id"])
-        previous = find(game.state, "t_idle_exploration_map_areas", m_idle_exploration_map_area_id=area["id"])
-        put(game.state, "t_idle_exploration_map_areas", {"m_idle_exploration_map_area_id": area["id"]},
-            {"difficulty": max(difficulty["difficulty"], previous["difficulty"] if previous else 0)}, game.user_id)
+        open_area(game, area["id"], difficulty["difficulty"])
         put(game.state, "t_idle_exploration_maps", {"m_idle_exploration_map_id": area["m_idle_exploration_map_id"]}, {}, game.user_id)
     before = current["level"]
     current["point"] = max(current["point"], points)

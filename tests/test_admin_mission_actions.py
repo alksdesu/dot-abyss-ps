@@ -73,8 +73,11 @@ def test_special_days_completion_and_receiving_are_separate(game):
 
 
 def test_open_all_skips_unqualified_comeback_and_can_restore_days(game):
+    groups = game.catalog.rows("m_special_missions")
+    comeback = {row["m_special_mission_id"] for row in game.catalog.rows("m_come_back_special_missions")}
+    opened = [row for row in groups if available(row, game.now) and row["id"] not in comeback]
     result = action(game, "mission.open_days", all=True)
-    assert result["changed_count"] == 1 and result["skipped"]["未开放或没有回归资格"] == 2
+    assert result["changed_count"] == len(opened) and result["skipped"]["未开放或没有回归资格"] == len(groups) - len(opened)
     assert find(game.state, "t_special_missions", m_special_mission_id=103) is None
     with pytest.raises(GameplayError, match="回归资格"):
         action(game, "mission.open_days", ids=[103])

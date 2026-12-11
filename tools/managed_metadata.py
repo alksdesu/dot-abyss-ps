@@ -48,6 +48,8 @@ TABLES = {
     43: ("MethodDefOrRef", "blob"), 44: (42, "TypeDefOrRef"),
 }
 
+CONSTANT_FORMATS = {0x02: "<?", 0x04: "<b", 0x05: "<B", 0x06: "<h", 0x07: "<H", 0x08: "<i", 0x09: "<I", 0x0A: "<q", 0x0B: "<Q"}
+
 PRIMITIVES = {
     0x01: "void", 0x02: "bool", 0x03: "char", 0x04: "sbyte", 0x05: "byte",
     0x06: "short", 0x07: "ushort", 0x08: "int", 0x09: "uint", 0x0A: "long",
@@ -341,4 +343,23 @@ class ManagedMetadata:
                     for property_name, property_type in getters.items()
                 ],
             })
+        return result
+
+    def enums(self, namespaces: tuple[str, ...]) -> dict[str, dict[str, int]]:
+        constants = {}
+        for index in range(1, self.rows.get(11, 0) + 1):
+            kind, parent, value = self.row(11, index)
+            if parent & 3 == 0 and kind in CONSTANT_FORMATS:
+                reader = BinaryReader(self.blob(value), "constant")
+                constants[parent >> 2] = reader.unpack(CONSTANT_FORMATS[kind], 0)[0]
+        result = {}
+        total = self.rows.get(2, 0)
+        for index in range(1, total + 1):
+            _, _, _, parent, field_start, _ = self.row(2, index)
+            full_name = self.type_name(index)
+            if not any(full_name.startswith(selected + ".") for selected in namespaces) or self.type_reference(parent) != "System.Enum":
+                continue
+            field_end = self.row(2, index + 1)[4] if index < total else self.rows.get(4, 0) + 1
+            result[full_name] = {self.string(self.row(4, field)[1]): constants[field]
+                                 for field in range(field_start, field_end) if field in constants}
         return result

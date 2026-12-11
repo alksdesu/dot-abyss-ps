@@ -118,6 +118,7 @@ def test_every_current_dmm_product_grants_its_master_pack_and_paid_currency(setu
     call(c, "api/user")
     base = local_game(c)
     catalog = base.catalog
+    monkeypatch.setattr("dotabyss_ps.gameplay_shop.lineup_allowed", lambda *_: True)
     if payment_type == 2:
         monkeypatch.setattr("dotabyss_ps.gameplay_recommendations.eligible", lambda *_: True)
         monkeypatch.setattr("dotabyss_ps.gameplay_recommendations.active", lambda game, definition, _: available(definition, game.now))

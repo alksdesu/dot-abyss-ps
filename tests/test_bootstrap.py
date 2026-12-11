@@ -5,6 +5,7 @@ import msgpack
 import pytest
 from fastapi.testclient import TestClient
 
+from client_protocol import field_names
 from dotabyss_ps.app import MAX_BODY_BYTES, RequestFailure, Settings, contained_path, create_app
 from dotabyss_ps.protocol import REDACTED, sanitize, version_fields
 
@@ -131,11 +132,12 @@ def test_manifest_version_is_not_inferred_from_runtime_code():
     assert versions["ClientVersionAndroidDmmR18"] == []
 
 
-def test_version_fields_match_exported_android_contract():
+def test_version_fields_match_every_exported_client_contract():
     artifact = Path(__file__).parents[1] / "artifacts/protocol.json"
     document = json.loads(artifact.read_text(encoding="utf-8"))
     typedef = next(item for item in document["types"] if item["full_name"] == "Il2CppAbsf.Api.VersionEntity")
-    assert set(version_fields({})) == {field["name"] for field in typedef["fields"]}
+    assert set(version_fields({})) == field_names("Absf.Api.VersionEntity")
+    assert {field["name"] for field in typedef["fields"]} <= set(version_fields({}))
     assert all(isinstance(value, list) for value in version_fields({}).values())
 
 

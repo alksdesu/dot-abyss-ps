@@ -54,7 +54,7 @@ def test_one_save_progresses_through_every_main_story_quest(reward_master):
                 stage = session["stage_detail"]
                 enemies = stage["enemies"] + ([stage["boss_enemy"]] if stage.get("boss_enemy") else [])
                 result = {"play_time": 78, "destroyed_enemies": [enemy["sid"] for enemy in enemies],
-                          "drop_items": [drop["sid"] for drop in stage["drops"]], "mana_gem_count": 0, "top_fc_damage": 0}
+                          "drop_items": [drop["sid"] for drop in stage["drops"]], "mana_gem_count": 0, "top_fc_damage": 0, "average_fps": 60, "character_damages": []}
                 if session["stage_type"] == 1:
                     result.update(total_damage=0, passed_floor_parts=[floor["sid"] for floor in stage["floor_parts"]], clear_rank=0)
                 body = {"m_chapter_quest_id": quest_id, "stage_results": result}
@@ -89,8 +89,8 @@ def test_one_save_progresses_through_every_main_story_quest(reward_master):
         serialized_progress = Store._state_json(progress)
         peak_save_bytes = max(peak_save_bytes, len(serialized_state.encode()), len(serialized_progress.encode()))
         state, progress = json.loads(serialized_state), json.loads(serialized_progress)
-    assert len(finished) == 207
-    assert battle_count == 178
+    assert len(finished) == len(catalog.rows("m_chapter_quests"))
+    assert battle_count == sum(bool(step["m_chapter_quest_battle_id"]) for step in catalog.rows("m_chapter_quest_sequences"))
     claims = progress["features"]["battle_rewards"]["data"]
     assert len(claims["first_claims"]) == battle_count
     assert len(claims["quest_claims"]) == len(finished)

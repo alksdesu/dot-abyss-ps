@@ -11,7 +11,7 @@ from dotabyss_ps.gameplay_catalog import GameplayCatalog, GameplayError
 from dotabyss_ps.gameplay_records import put
 from dotabyss_ps.gameplay_tutorial import can_unlock_feature, validate_tutorial_battle
 from dotabyss_ps.newgame import NewGameError, build_initial_state, validate_saved_state
-from test_gameplay import NOW, call, gameplay_master, setup_gameplay, snapshot
+from test_gameplay import NOW, call, enter_game, gameplay_master, setup_gameplay, snapshot
 from test_newgame import PC_CLIENT, PLAY_CLIENT, minimal_master
 
 
@@ -145,7 +145,7 @@ def test_feature_tutorial_rewards_are_delivered_once_by_master_policy(setup_game
 
 def test_completed_feature_does_not_retroactively_grant_tutorial_rewards(setup_gameplay):
     c = setup_gameplay
-    call(c, "api/user")
+    enter_game(c)
     mutate(c, lambda state, progress: put(state, "t_feature_tutorials", {}, {"completed_flags": 1 << 4}, c.identity["user_id"]))
     before = snapshot(c)
     call(c, "api/tutorial/feature-exec", {"tutorial_type": 5})

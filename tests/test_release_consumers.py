@@ -100,8 +100,20 @@ def test_enemy_lottery_keeps_reviewed_long_identifiers():
 
 @pytest.mark.parametrize("name", sorted(SERVER_TABLES))
 def test_all_reviewed_server_tables_keep_type_checks(name):
-    row = [0] * len(SERVER_TABLES[name]["fields"])
+    row = ["" if field["type"] == "string" else 0 for field in SERVER_TABLES[name]["fields"]]
     assert bound_fields(name, [row])
     row[-1] = False
     with pytest.raises(MasterDataError, match="reviewed type"):
         bound_fields(name, [row])
+
+
+@pytest.mark.parametrize("value", ["2026-12-29 11:59:59", "", None])
+def test_reviewed_text_columns_accept_text_and_absent_values(value):
+    row = [101, 101, "2026-12-10 13:00:00", value]
+    assert bound_fields("m_gacha_mileages", [row]) == ["id", "m_gacha_mileage_group_no", "begin_at", "end_at"]
+
+
+@pytest.mark.parametrize("value", [0, 20261229, True, b"2026", ["2026"]])
+def test_reviewed_text_columns_reject_other_types(value):
+    with pytest.raises(MasterDataError, match="reviewed type"):
+        bound_fields("m_gacha_mileages", [[101, 101, "2026-12-10 13:00:00", value]])

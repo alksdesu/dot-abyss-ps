@@ -14,8 +14,9 @@ from .gameplay_receipts import feature_data, operation_digest
 from .gameplay_records import rows
 from .gameplay_statistics import record
 
-RESULT_FIELDS = {"play_time", "destroyed_enemies", "drop_items", "mana_gem_count", "top_fc_damage"}
+RESULT_FIELDS = {"play_time", "destroyed_enemies", "drop_items", "mana_gem_count", "top_fc_damage", "average_fps", "character_damages"}
 DUNGEON_RESULT_FIELDS = {"total_damage", "passed_floor_parts", "clear_rank"}
+STRUCTURED_RESULT_FIELDS = {"destroyed_enemies", "drop_items", "passed_floor_parts", "character_damages"}
 
 
 def stage_entities(stage):
@@ -126,6 +127,16 @@ def stored_drop_probability(game, battle_id, *, kind="main", party_no=0, ability
     return min(1000, base + ability_bonus)
 
 
+def character_damages(value):
+    entries = [] if value is None else value
+    if not isinstance(entries, list) or len(entries) > 100:
+        raise GameplayError("Battle damage breakdown is invalid", 400, 4007)
+    if any(not isinstance(entry, dict) or set(entry) != {"m_character_id", "damage"} for entry in entries):
+        raise GameplayError("Battle damage breakdown is invalid", 400, 4007)
+    return [{"m_character_id": number(entry["m_character_id"], 0), "damage": number(entry["damage"], 0, 2 ** 31 - 1)}
+            for entry in entries]
+
+
 def validate_stage_results(stage, result, stage_type, *, time_limit=86400, result_schema=None):
     if result_schema not in (None, "exploration", "disaster"):
         raise GameplayError("Unsupported battle result schema", 400, 4007)
@@ -133,8 +144,8 @@ def validate_stage_results(stage, result, stage_type, *, time_limit=86400, resul
     expected = RESULT_FIELDS | (DUNGEON_RESULT_FIELDS if exploration_fields else set())
     if stage_type not in (1, 2, 3) or not isinstance(result, dict) or set(result) != expected:
         raise GameplayError("Battle result fields do not match the stage type", 400, 4007)
-    normalized = {field: number(result[field], 0, 2 ** 31 - 1) for field in expected - {
-        "destroyed_enemies", "drop_items", "passed_floor_parts"}}
+    normalized = {field: number(result[field], 0, 2 ** 31 - 1) for field in expected - STRUCTURED_RESULT_FIELDS}
+    normalized["character_damages"] = character_damages(result["character_damages"])
     time_limit = number(time_limit, 0, 86400)
     if normalized["play_time"] > (time_limit + 10 if time_limit else 86400):
         raise GameplayError("Battle result exceeds the stage time limit", 400, 4007)

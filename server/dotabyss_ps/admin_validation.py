@@ -242,6 +242,9 @@ def economy_states(game, features):
             game.catalog.get("m_gacha_groups", key_id(key))
             for identifier in identifiers(values, 1000):
                 game.catalog.get("m_characters", identifier)
+        for key, days in data.get("exec_rights", {}).items():
+            game.catalog.get("m_gachas", key_id(key))
+            number(days, 0, 2 ** 31 - 1)
         if "tutorial" in data:
             entry = shape(data["tutorial"], ("confirmed", "pending", "result"))
             flag(entry["confirmed"])

@@ -73,10 +73,16 @@ def supply_capacity(game):
     return game.rules["encounter_daily_supply"] + (number(definition["additional_encounter_supply"], 0, 1000) if definition else 0)
 
 
+def sync_campaign_records(game):
+    for identifier, entry in campaign_data(game)["entries"].items():
+        if find(game.state, "t_encounter_campaigns", m_encounter_campaign_id=int(identifier)) is None:
+            put(game.state, "t_encounter_campaigns", {"id": int(identifier), "m_encounter_campaign_id": int(identifier)},
+                {"join_at": entry["join_at"], "last_sortie_party_no": 0}, game.user_id)
+
+
 def joined_campaigns(game):
-    data = campaign_data(game)
-    return [{"id": int(identifier), "user_id": game.user_id, "m_encounter_campaign_id": int(identifier), "join_at": entry["join_at"]}
-            for identifier, entry in sorted(data["entries"].items(), key=lambda pair: int(pair[0]))]
+    sync_campaign_records(game)
+    return sorted((dict(row) for row in rows(game.state, "t_encounter_campaigns")), key=lambda row: row["m_encounter_campaign_id"])
 
 
 def campaign_entry(game, identifier):
@@ -119,6 +125,7 @@ def listing(game, body):
 
 def join(game, body):
     from .gameplay_encounter import prepare_encounters
+    from .gameplay_idle import open_area
 
     identifier = number(body["m_encounter_campaign_id"])
     definition = game.catalog.get("m_encounter_campaigns", identifier)
@@ -131,12 +138,12 @@ def join(game, body):
         data["entries"][str(identifier)] = {"join_at": game.now.isoformat(), "bonus_progress": 0, "pending_bonus": None, "clear_counts": {}}
     changed = data["current_id"] != identifier
     data["current_id"] = identifier
+    sync_campaign_records(game)
     for area_id in campaign_areas(game, definition):
         master = game.catalog.get("m_idle_exploration_map_areas", area_id)
         if find(game.state, "t_idle_exploration_maps", m_idle_exploration_map_id=master["m_idle_exploration_map_id"]) is None:
             put(game.state, "t_idle_exploration_maps", {"m_idle_exploration_map_id": master["m_idle_exploration_map_id"]}, {}, game.user_id)
-        if find(game.state, "t_idle_exploration_map_areas", m_idle_exploration_map_area_id=area_id) is None:
-            put(game.state, "t_idle_exploration_map_areas", {"m_idle_exploration_map_area_id": area_id}, {"difficulty": 1}, game.user_id)
+        open_area(game, area_id, 1)
     prepare_encounters(game)
     supply = find(game.state, "t_timed_parameters", type=4)
     if first:
@@ -148,17 +155,16 @@ def join(game, body):
 
 
 def generation_settings(game, area_id, rule, enemy_level):
+    from .gameplay_encounter import encounter_options
+
     if "m_encounter_campaigns" not in game.catalog.tables:
         return None
     definition = selected_campaign(game)
     if definition is None or area_id not in campaign_areas(game, definition):
         campaign_area = any(row["m_idle_exploration_map_area_id"] == area_id for row in game.catalog.rows("m_encounter_campaign_map_areas"))
         return (None, number(rule["encount_interval"], 1, 86400), []) if campaign_area else None
-    options = [row for row in game.catalog.rows("m_idle_exploration_encounters")
-               if row["group_id"] == definition["m_idle_exploration_encount_group_id"]
-               and row["border_enemy_level_low"] <= enemy_level <= row["border_enemy_level_high"] and row["weight"] > 0]
     interval = definition["override_encount_interval"] or rule["encount_interval"]
-    return definition, number(interval, 1, 86400), options
+    return definition, number(interval, 1, 86400), encounter_options(game, definition["m_idle_exploration_encount_group_id"], enemy_level)
 
 
 def register_encounter(game, row, definition, *, bonus=False):

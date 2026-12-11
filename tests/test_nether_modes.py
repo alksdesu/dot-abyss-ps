@@ -63,7 +63,7 @@ def victory(context, floor, ratio=900):
                                                   for row in session["party_detail"]["characters"]],
             "stage_results": {"play_time": 1, "destroyed_enemies": [row["sid"] for row in stage["enemies"]],
                               "drop_items": [row["sid"] for row in stage["drops"]], "mana_gem_count": 0,
-                              "top_fc_damage": 100, "total_damage": 1000,
+                              "top_fc_damage": 100, "average_fps": 60, "character_damages": [], "total_damage": 1000,
                               "passed_floor_parts": [row["sid"] for row in stage["floor_parts"]], "clear_rank": 0}}
 
 

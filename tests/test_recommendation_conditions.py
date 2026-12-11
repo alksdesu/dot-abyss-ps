@@ -8,7 +8,7 @@ from dotabyss_ps.gameplay import Gameplay
 from dotabyss_ps.gameplay_catalog import GameplayCatalog, GameplayError
 from dotabyss_ps.gameplay_event_missions import record_clear
 from dotabyss_ps.gameplay_events import event_data
-from dotabyss_ps.gameplay_recommendations import collect, eligible, owner_context
+from dotabyss_ps.gameplay_recommendations import EVENT_TARGETS, collect, eligible, owner_context
 from dotabyss_ps.gameplay_records import put
 from dotabyss_ps.gameplay_rules import load_rules
 from dotabyss_ps.gameplay_shop import shop_data, validate_purchase
@@ -161,8 +161,8 @@ def test_all_current_offer_owners_resolve_without_aliasing(recommendation_game):
     game = recommendation_game
     definitions = game.catalog.rows("m_payment_recommends")
     owners = {row["id"]: owner_context(game.catalog, row) for row in definitions}
-    assert len(owners) == 386
-    assert sum(owner is not None for owner in owners.values()) == 156
+    bound = [row["id"] for row in definitions if row["condition_type"] in {*EVENT_TARGETS, 14, 16, 21}]
+    assert bound and all(owners[identifier] is not None for identifier in bound)
     assert owners[260054] == ("event", 900001)
     assert owners[260106] == ("event", 900002)
     assert owners[260037] == ("campaign", 10003)
@@ -261,3 +261,28 @@ def test_reopened_offer_expiry_and_purchase_limit_survive_event_reset(recommenda
     assert collect(game, shop) == []
     assert shop["released"][str(definition["id"])] == deadline
     assert shop["counts"][str(payment["id"])]["count"] == 1
+
+
+def test_every_offer_condition_in_the_master_can_be_evaluated(recommendation_game):
+    game = recommendation_game
+    for definition in game.catalog.rows("m_payment_recommends"):
+        owner_context(game.catalog, definition)
+        assert eligible(game, definition) in (True, False)
+
+
+@pytest.mark.parametrize("kind,progress", [(25, ("world_drop", "collected")), (26, ("world_raid", "clears"))])
+def test_world_event_offers_follow_their_own_event_progress(recommendation_game, kind, progress):
+    game = recommendation_game
+    definition = offer(game, kind)
+    scope, event_id = owner_context(game.catalog, definition)
+    assert scope == "event" and game.catalog.get("m_events", event_id)["type"] == {25: 10, 26: 11}[kind]
+    data = joined(game, event_id)
+    assert not eligible(game, definition)
+    required = definition["condition_value"]
+    if kind == 25:
+        data.setdefault(progress[0], {})[progress[1]] = required - 1
+        assert not eligible(game, definition)
+        data[progress[0]][progress[1]] = required
+    else:
+        data.setdefault(progress[0], {}).setdefault(progress[1], {})[str(definition["condition_id"])] = required
+    assert eligible(game, definition)

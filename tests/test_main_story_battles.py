@@ -17,7 +17,7 @@ def victory(session):
     stage = session["stage_detail"]
     enemies = stage["enemies"] + ([stage["boss_enemy"]] if stage.get("boss_enemy") else [])
     result = {"play_time": 1, "destroyed_enemies": [row["sid"] for row in enemies],
-              "drop_items": [row["sid"] for row in stage["drops"]], "mana_gem_count": 0, "top_fc_damage": 100}
+              "drop_items": [row["sid"] for row in stage["drops"]], "mana_gem_count": 0, "top_fc_damage": 100, "average_fps": 60, "character_damages": []}
     if session["stage_type"] == 1:
         result.update(total_damage=1000, passed_floor_parts=[row["sid"] for row in stage["floor_parts"]], clear_rank=0)
     return {"m_chapter_quest_id": session["m_chapter_quest_id"], "stage_results": result}

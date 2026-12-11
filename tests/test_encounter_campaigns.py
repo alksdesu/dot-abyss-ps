@@ -1,7 +1,10 @@
 import json
 from datetime import datetime, timedelta
 
-from dotabyss_ps.gameplay_catalog import JST
+from types import SimpleNamespace
+
+from dotabyss_ps.gameplay_catalog import GameplayCatalog, JST
+from dotabyss_ps.gameplay_encounter import encounter_options
 from test_gameplay import NOW, call, gameplay_master, setup_gameplay, snapshot
 from test_training_encounter_modes import clock, prepare, records, supply, victory
 
@@ -19,6 +22,14 @@ def campaign_encounter(context, kind=10):
 
 def campaign_progress(context):
     return json.loads(snapshot(context)[1])["features"]["encounter"]["data"]["campaigns"]
+
+
+def test_campaign_encounters_stay_available_beyond_their_last_level_tier(gameplay_master):
+    schema, tables = gameplay_master
+    game = SimpleNamespace(catalog=GameplayCatalog(tables, schema))
+    highest = max(row["enemy_level"] for row in game.catalog.rows("m_idle_exploration_levels"))
+    for campaign in game.catalog.rows("m_encounter_campaigns"):
+        assert encounter_options(game, campaign["m_idle_exploration_encount_group_id"], highest), campaign["id"]
 
 
 def test_campaign_join_supply_and_listing_are_idempotent(setup_gameplay):

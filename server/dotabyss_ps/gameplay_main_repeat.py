@@ -70,7 +70,7 @@ def skipped_result(stage, stage_type):
     chosen_drops = {sid for rank in treasure_ranks if rank["rank"] == chosen_rank for sid in rank["drops"]}
     result = {"play_time": 0, "destroyed_enemies": sorted(enemies),
               "drop_items": [row["sid"] for row in stage["drops"] if row["sid"] not in treasure_drops or row["sid"] in chosen_drops],
-              "mana_gem_count": 0, "top_fc_damage": 0}
+              "mana_gem_count": 0, "top_fc_damage": 0, "average_fps": 0, "character_damages": []}
     if stage_type == 1:
         result.update(total_damage=0, passed_floor_parts=sorted(floors), clear_rank=chosen_rank)
     return result

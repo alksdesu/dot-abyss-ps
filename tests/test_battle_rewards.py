@@ -1,12 +1,10 @@
 import copy
-import json
 from datetime import datetime, timedelta
-from pathlib import Path
 from types import SimpleNamespace
 
-import msgpack
 import pytest
 
+from dotabyss_ps.gameplay import prepare_progress
 from dotabyss_ps.gameplay_battle_rewards import attach_drops, complete_quest, extra_drop_probability, first_rewards, grant_display_rewards, settle_battle, validate_stage_results
 from dotabyss_ps.gameplay_battle_stages import build_stage
 from dotabyss_ps.gameplay_catalog import GameplayCatalog, GameplayError, JST
@@ -15,14 +13,15 @@ from dotabyss_ps.gameplay_presents import presents
 from dotabyss_ps.gameplay_records import put, rows
 from dotabyss_ps.gameplay_rules import load_rules
 from dotabyss_ps.newgame import build_initial_state
+from verified_master import load_verified_master
 
 
 @pytest.fixture(scope="module")
 def reward_master():
-    root = Path(__file__).resolve().parents[1]
-    schema = json.loads((root / "artifacts/master-schema-pc-1.16.1.json").read_text(encoding="utf-8"))
-    blob = root / "data-pc/master/blobs/079efbae8e920dfb15f4ea49ee04714ee68d43d87ca734e2b30e9ee99155741e.msgpack"
-    tables = msgpack.unpackb(blob.read_bytes(), raw=False)
+    verified = load_verified_master()
+    if verified is None:
+        pytest.skip("Verified PC master dataset is required")
+    schema, tables = verified
     return tables, schema, GameplayCatalog(tables, schema)
 
 
@@ -37,11 +36,12 @@ def reward_game(reward_master):
     catalog.tables["m_chapter_quest_battle_view_drops"] = {
         1: {"id": 1, "m_chapter_quest_battle_id": 1001, "content_type": 30, "content_id": 50007, "is_rare_drop": 0}}
     state = build_initial_state(tables, schema, 7, "Battle test", "2026-10-31 10:00:00")
-    progress = {"features": {}}
+    now = datetime(2026, 10, 31, 19, tzinfo=JST)
+    progress = {}
+    prepare_progress(progress, now)
     rules = {**load_rules(), "battle_drop_probability_per_mille": 1000, "battle_rare_drop_probability_per_mille": 0,
              "battle_player_exp_per_stamina": 1, "battle_first_reward_group_mode": 2}
-    return SimpleNamespace(state=state, progress=progress, catalog=catalog, rules=rules, user_id=7,
-                           now=datetime(2026, 10, 31, 19, tzinfo=JST))
+    return SimpleNamespace(state=state, progress=progress, catalog=catalog, rules=rules, user_id=7, now=now)
 
 
 def dungeon_stage():
@@ -62,7 +62,7 @@ def session(game, *, sequence=2, identity=1):
 
 def clear_result(data):
     return {"play_time": 78, "destroyed_enemies": [101, 102], "drop_items": list(map(int, data["reward_index"])),
-            "mana_gem_count": 2, "top_fc_damage": 932, "total_damage": 0, "passed_floor_parts": [11], "clear_rank": 0}
+            "mana_gem_count": 2, "top_fc_damage": 932, "average_fps": 60, "character_damages": [], "total_damage": 0, "passed_floor_parts": [11], "clear_rank": 0}
 
 
 def test_drop_manifest_is_deterministic_and_bound_to_generated_source_ids(reward_game):
@@ -158,7 +158,7 @@ def test_resource_only_floor_accepts_visited_drops_without_invented_enemy_target
     stage["floor_parts"][0]["enemy_groups"] = []
     index = attach_drops(reward_game, 1001, stage, 123)
     result = {"play_time": 12, "destroyed_enemies": [], "drop_items": list(map(int, index)),
-              "mana_gem_count": 0, "top_fc_damage": 0, "total_damage": 0,
+              "mana_gem_count": 0, "top_fc_damage": 0, "average_fps": 60, "character_damages": [], "total_damage": 0,
               "passed_floor_parts": [11], "clear_rank": 0}
     assert validate_stage_results(stage, result, 1) == result
     stage["floor_parts"].append({"sid": 12, "fork_group_no": 0, "destroy_enemy_max": 0,
@@ -170,7 +170,7 @@ def test_resource_only_floor_accepts_visited_drops_without_invented_enemy_target
 def test_disaster_requires_boss_and_does_not_accept_dungeon_fields():
     boss = {"sid": 999, "m_enemy_id": 1, "drop_exp": 0, "is_target": 1, "drops": []}
     stage = {"enemies": [], "boss_enemy": boss, "drops": []}
-    result = {"play_time": 1, "destroyed_enemies": [999], "drop_items": [], "mana_gem_count": 0, "top_fc_damage": 1}
+    result = {"play_time": 1, "destroyed_enemies": [999], "drop_items": [], "mana_gem_count": 0, "top_fc_damage": 1, "average_fps": 60, "character_damages": []}
     assert validate_stage_results(stage, result, 2) == result
     with pytest.raises(GameplayError, match="boss"):
         validate_stage_results(stage, {**result, "destroyed_enemies": []}, 2)
@@ -290,7 +290,7 @@ def test_native_master_stage_identifiers_roundtrip_to_result_validation(reward_g
     if stage.get("boss_enemy"):
         enemies.append(stage["boss_enemy"]["sid"])
     result = {"play_time": 78, "destroyed_enemies": enemies, "drop_items": list(map(int, index)),
-              "mana_gem_count": 0, "top_fc_damage": 0}
+              "mana_gem_count": 0, "top_fc_damage": 0, "average_fps": 60, "character_damages": []}
     if stage_type == 1:
         result.update(total_damage=0, passed_floor_parts=[row["sid"] for row in stage["floor_parts"]], clear_rank=0)
     assert validate_stage_results(stage, result, stage_type) == result

@@ -4,7 +4,11 @@ from pathlib import Path
 
 import pytest
 
+from client_protocol import field_types, pc_models
+from dotabyss_ps.release_manifest import default_client, default_schema_path
+from local_evidence import local_evidence
 from dotabyss_ps.newgame import (
+    POLICY_VERSION,
     NewGameError,
     NULLABLE_STRINGS,
     ROW_FIELDS,
@@ -21,11 +25,7 @@ PLAY_CLIENT = {
     "version": "1.15.0",
     "metadata_sha256": "2bbdadf0952016d5e21a34e2699de54bc97eacb9c8f85b4650e93e80c3cb0e7c",
 }
-PC_CLIENT = {
-    "package": "dotabyss_x_cl",
-    "version": "1.16.1",
-    "metadata_sha256": "73635c190058a2687e6718e8cfcf3c41e04b13cfd7b05cadeab3e90294b6afac",
-}
+PC_CLIENT = default_client()
 
 
 def minimal_master(client=None):
@@ -99,7 +99,7 @@ def make_state(master, **values):
 
 def test_initial_state_references_owned_rows_and_default_master_assets(master):
     state = make_state(master)
-    assert state["policy_version"] == 5
+    assert state["policy_version"] == POLICY_VERSION
     records = state["records"]
     assert records["t_prologue_tutorials"]["up"] == [{"id": 1, "user_id": 42, "status": 99}]
     status = records["t_statuses"]["up"][0]
@@ -255,39 +255,31 @@ def test_seed_tables_never_silently_deduplicate_master_ids(master):
 
 
 def test_generated_wire_fields_match_exported_client_dtos(master):
-    source = Path(__file__).resolve().parents[1] / "artifacts" / "protocol.json"
-    if not source.is_file():
-        pytest.skip("Protocol export is not part of this test checkout")
-    types = {entry["full_name"]: entry for entry in json.loads(source.read_text(encoding="utf-8"))["types"]}
     state = make_state(master)
     records = state["records"]
-    record_model = types["Il2CppProject.Api.RecordEntity"]
-    assert set(records) == {field["name"] for field in record_model["fields"]}
-    for field in record_model["fields"]:
-        container = types[field["type"]]
-        element_name = container["base_type"].split("<", 1)[1][:-1]
-        expected = {field["name"]: field["type"] for field in types[element_name]["fields"]}
-        if field["name"] in ROW_FIELDS:
-            declared = {name: kind for kind, names in ROW_FIELDS[field["name"]].items() for name in names.split()}
-            assert set(declared) == set(expected)
-            aliases = {"long_ids": "Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray`1<long>",
-                       "long_list": "Il2CppSystem.Collections.Generic.List`1<long>", "optional_long": "Il2CppSystem.Nullable`1<long>",
-                       "disaster_reports": "Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray`1<Il2CppProject.Api.DisasterReportEntity>"}
-            assert all(aliases.get(kind, kind) == expected[name] for name, kind in declared.items() if kind not in ("container", "tavern_cards"))
-        for row in records[field["name"]]["up"]:
+    containers = field_types("Project.Api.RecordEntity")
+    assert set(records) == set(containers)
+    for table, container in containers.items():
+        expected = field_types(pc_models()[container]["base_type"].split("<", 1)[1][:-1])
+        if table in ROW_FIELDS:
+            declared = {name: kind for kind, names in ROW_FIELDS[table].items() for name in names.split()}
+            assert set(declared) == set(expected), table
+            aliases = {"long_ids": "long[]", "long_list": "System.Collections.Generic.List`1<long>",
+                       "optional_long": "System.Nullable`1<long>", "disaster_reports": "Project.Api.DisasterReportEntity[]"}
+            assert all(aliases.get(kind, kind) == expected[name] for name, kind in declared.items() if kind not in ("container", "tavern_cards")), table
+        for row in records[table]["up"]:
             assert set(row) == set(expected)
             for name, kind in expected.items():
                 if kind in ("int", "long"):
                     assert type(row[name]) is int
                     assert -(2**(31 if kind == "int" else 63)) <= row[name] < 2**(31 if kind == "int" else 63)
                 elif kind == "string":
-                    assert isinstance(row[name], str) or (row[name] is None and (field["name"], name) in NULLABLE_STRINGS)
-    base_fields = {field["name"]: field["type"] for field in types["Il2CppProject.Api.AppContentsEntityBase"]["fields"]}
-    assert base_fields["notifies"] == "Il2CppProject.Api.NotifyEntity"
+                    assert isinstance(row[name], str) or (row[name] is None and (table, name) in NULLABLE_STRINGS)
+    assert field_types("Project.Api.AppContentsEntityBase")["notifies"] == "Project.Api.NotifyEntity"
     assert user_contents(state)["notifies"] is None
 
 
-@pytest.mark.parametrize("filename", ["master-schema-fanza-1.14.4.json", "master-schema-play-1.15.0.json", "master-schema-pc-1.16.1.json"])
+@pytest.mark.parametrize("filename", ["master-schema-fanza-1.14.4.json", "master-schema-play-1.15.0.json", default_schema_path().name])
 def test_required_master_column_types_match_exported_native_schema(filename):
     source = Path(__file__).resolve().parents[1] / "artifacts" / filename
     if not source.is_file():
@@ -338,7 +330,7 @@ def test_same_version_pc_and_play_identity_components_cannot_be_mixed(client, ot
 
 def test_play_native_contract_proof_matches_supported_schemas_and_response_views():
     artifacts = Path(__file__).resolve().parents[1] / "artifacts"
-    proof = json.loads((artifacts / "server-play-contract-comparison.json").read_text(encoding="utf-8"))
+    proof = json.loads(local_evidence("artifacts/server-play-contract-comparison.json").read_text(encoding="utf-8"))
     old = proof["fanza-mod-1.14.4"]
     play = proof["play-1.15.0"]
     for name, filename in (("fanza-mod-1.14.4", "master-schema-fanza-1.14.4.json"),
@@ -405,7 +397,7 @@ def test_state_views_reject_corrupted_stored_data(master, damage, view):
 
 def test_login_announcement_contract_matches_both_client_models():
     artifacts = Path(__file__).resolve().parents[1] / "artifacts"
-    proof = json.loads((artifacts / "mypage-login-contract.json").read_text(encoding="utf-8"))
+    proof = json.loads(local_evidence("artifacts/mypage-login-contract.json").read_text(encoding="utf-8"))
     assert {key: proof["client"][key] for key in PLAY_CLIENT} == PLAY_CLIENT
     assert proof["route"]["method"] == "GET"
     assert proof["route"]["path"] == "/api/mypage/login"

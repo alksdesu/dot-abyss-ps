@@ -3,7 +3,6 @@ using Absf.Api;
 using Absf.DmmPlatforms;
 using Cysharp.Threading.Tasks;
 using Il2CppInterop.Runtime;
-using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Project.Api;
 using UnityEngine;
 using System.Runtime.CompilerServices;
@@ -18,14 +17,15 @@ internal static class LoginPatches
         add(typeof(DmmSdk), "Initialize", new[] { typeof(GameCancellationToken), typeof(Il2CppSystem.Action), typeof(Il2CppSystem.Action) }, typeof(LoginPatches), nameof(Initialize));
         add(typeof(DmmSdkUnityIap), "Initialize", new[] { typeof(DmmMarketingIdData), typeof(GameCancellationToken), typeof(Il2CppSystem.Action), typeof(Il2CppSystem.Action) }, typeof(LoginPatches), nameof(InitializeIap));
         VerifyNativeType<GameCancellationToken>();
-        VerifyNativeType<Il2CppReferenceArray<TermsAgreeRequestEntity.TermsAgree>>();
-        VerifyNativeType<VersionEntity>();
-        VerifyNativeType<Project.BanWarningModel>();
-        VerifyNativeType<Project.LoginResultModel>();
-        VerifyNativeType<UniTask<Project.LoginResultModel>>();
+        VerifyNativeType<Project.DmmGamePlayerCommandLineUtil>();
         VerifyNativeType<UniTask<string>>();
-        add(typeof(Project.Login), "LoginDmmGamePlayerAsync", new[] { typeof(VersionEntity), typeof(Il2CppReferenceArray<TermsAgreeRequestEntity.TermsAgree>), typeof(GameCancellationToken) }, typeof(LoginPatches), nameof(Login));
+        VerifyNativeType<VersionEntity>();
+        VerifyNativeType<RootLoginResponseEntity>();
+        VerifyNativeType<Project.LoginResultModel>();
+        // The platform login entry is inlined into its caller, so its uuid source is the outermost call a hook still reaches.
+        add(typeof(Project.Login), "FetchRawUuidAsync", new[] { typeof(GameCancellationToken), typeof(Project.DmmGamePlayerCommandLineUtil) }, typeof(LoginPatches), nameof(LocalUuid));
         add(typeof(Project.Login), "FetchRawUuidFollowingPlatformAsync", new[] { typeof(GameCancellationToken) }, typeof(LoginPatches), nameof(LocalUuid));
+        add(typeof(Project.LoginResultModel), "Create", new[] { typeof(VersionEntity), typeof(RootLoginResponseEntity), typeof(string) }, typeof(LoginPatches), nameof(LoggedIn));
     }
 
     private static void VerifyNativeType<T>()
@@ -71,59 +71,15 @@ internal static class LoginPatches
         return false;
     }
 
-    internal static bool Login(VersionEntity __0, GameCancellationToken __2, ref UniTask<Project.LoginResultModel> __result)
+    internal static void LoggedIn(RootLoginResponseEntity? __1, string? __2)
     {
-        var stage = "prepare_login";
         try
         {
-            __2.ThrowIfCancellationRequested();
-            if (__0 is null) throw new InvalidOperationException("The native version entity is unavailable.");
-            var session = Plugin.Session.Get();
-            var login = Plugin.Session.AuthenticateGameLogin();
-            __2.ThrowIfCancellationRequested();
-            var manager = Engine.Get<ApiManager>() ?? throw new InvalidOperationException("Native API manager is unavailable.");
-            Project.Login._rawUuidCache = login.Uuid;
-            Project.Login._isCachedRawUuid = true;
-            Project.Login.SaveLocalUuidIfChanged(login.Uuid);
-            Project.Login.SetEncryptUuidToken(login.Uuid);
-            manager.SetSession(session.Token);
-            manager.SetHeader("api-token", session.ApiToken);
-            stage = "construct_result";
-            var model = new Project.LoginResultModel
-            {
-                Version = __0,
-                UserId = login.UserId,
-                ServerTime = login.ServerTime,
-                BanWarning = Project.BanWarningModel.Create(null),
-            };
-            stage = "verify_result";
-            var modelUserMatches = model.UserId == login.UserId;
-            var modelTimeMatches = model.ServerTime == login.ServerTime;
-            var warningClear = model.BanWarning is { HasWarning: false };
-            Plugin.Info($"Native login result: user_matches={modelUserMatches}, time_matches={modelTimeMatches}, warning_clear={warningClear}");
-            stage = "construct_task";
-            var task = new UniTask<Project.LoginResultModel>(source: null!, token: 0);
-            stage = "assign_task_result";
-            task.result = model;
-            stage = "verify_task_result";
-            var taskResult = task.result;
-            var resultPresent = taskResult is not null;
-            var taskUserMatches = resultPresent && taskResult!.UserId == login.UserId;
-            var taskTimeMatches = resultPresent && taskResult!.ServerTime == login.ServerTime;
-            var sourceNull = task.source is null;
-            var tokenZero = task.token == 0;
-            Plugin.Info($"Native login task: result_present={resultPresent}, user_matches={taskUserMatches}, time_matches={taskTimeMatches}, source_null={sourceNull}, token_zero={tokenZero}");
-            if (!modelUserMatches || !modelTimeMatches || !warningClear || !taskUserMatches || !taskTimeMatches || !sourceNull || !tokenZero)
-                throw new InvalidDataException("The native login task did not preserve its result.");
-            stage = "return_task";
-            __result = task;
-            Plugin.Report("native_login_returned", new { local_user_id = login.UserId, home_ready = false });
+            if (__1 is null) throw new InvalidDataException("The native login returned no contents.");
+            Plugin.Session.VerifyGameLogin(__1.user_id, __1.uuid, __1.token, __1.token_status, __2);
+            Plugin.Info("Native login returned the local identity.");
+            Plugin.Report("native_login_returned", new { local_user_id = __1.user_id, home_ready = false });
         }
-        catch (Exception error)
-        {
-            Plugin.Info("Native login stopped at " + stage);
-            Plugin.Stop(error);
-        }
-        return false;
+        catch (Exception error) { Plugin.Stop(error); }
     }
 }

@@ -86,13 +86,13 @@ def test_saves_referencing_dropped_rows_block_the_migration(case):
     assert not list((case["data"] / "migration-backups").glob("*.sqlite3")) if (case["data"] / "migration-backups").exists() else True
 
 
-def test_layout_changes_require_a_schema_migration(case, tmp_path):
+def test_target_schema_must_describe_the_target_master(case, tmp_path):
     save(case, "player", {})
     widened = layout(NEW_CLIENT)
     widened["tables"]["m_abilities"].append({"name": "power", "type": "int"})
     schema = tmp_path / "widened-schema.json"
     schema.write_text(json.dumps(widened), encoding="utf-8")
-    with pytest.raises(MasterMigrationError, match="schema migration"):
+    with pytest.raises(MasterMigrationError, match="does not describe the target master"):
         migrate(case["data"], case["new"], schema_path=schema)
 
 
@@ -112,3 +112,50 @@ def test_reference_fields_resolve_to_plural_tables():
     assert table_for("m_gacha_box_id", names) == "m_gacha_boxes"
     assert table_for("m_unknown_id", names) is None
     assert table_for("item_count", names) is None
+
+
+def stage_widened(case, tmp_path, tables):
+    widened = layout(NEW_CLIENT)
+    widened["tables"]["m_abilities"].append({"name": "power", "type": "int"})
+    schema = tmp_path / "widened-schema.json"
+    schema.write_text(json.dumps(widened), encoding="utf-8")
+    payload = tmp_path / "widened.msgpack"
+    payload.write_bytes(msgpack.packb(tables, use_bin_type=True))
+    return MasterCatalog(case["data"], case["store"]).stage(payload, schema, "widened")["revision"], schema
+
+
+def test_layout_changes_use_the_schema_staged_with_the_active_master(case, tmp_path):
+    save(case, "keeper", {"t_abilities": [{"id": 1, "user_id": 1, "m_ability_id": 10}]})
+    target, schema = stage_widened(case, tmp_path, {"m_items": [[1, "Sword"], [2, "Shield"]], "m_abilities": [[10, 5]]})
+    preview = migrate(case["data"], target, schema_path=schema)
+    assert preview["status"] == "ready" and preview["removed_rows"] == {"m_abilities": 1} and preview["dangling"] == []
+    assert migrate(case["data"], target, schema_path=schema, apply=True)["status"] == "applied"
+    assert case["store"].master()["revision"] == target
+    assert bindings(case) == {"game_states": [target], "gameplay_progress": [target]}
+
+
+def test_masters_staged_without_their_schema_need_it_supplied(case, tmp_path):
+    save(case, "player", {})
+    target, schema = stage_widened(case, tmp_path, {"m_items": [[1, "Sword"]], "m_abilities": [[10, 5], [11, 6]]})
+    (case["data"] / "master" / "schemas" / (case["store"].master()["schema_sha256"] + ".json")).unlink()
+    with pytest.raises(MasterMigrationError, match="--from-schema"):
+        migrate(case["data"], target, schema_path=schema)
+    with pytest.raises(MasterMigrationError, match="does not describe the active master"):
+        migrate(case["data"], target, schema_path=schema, source_schema_path=tmp_path / "new-schema.json")
+    preview = migrate(case["data"], target, schema_path=schema, source_schema_path=tmp_path / "old-schema.json")
+    assert preview["status"] == "ready" and preview["removed_rows"] == {"m_items": 1}
+    assert case["store"].master()["revision"] == case["old"]
+
+
+def test_tables_the_target_layout_dropped_block_saves_that_reference_them(case, tmp_path):
+    save(case, "holder", {"t_abilities": [{"id": 1, "user_id": 1, "m_ability_id": 10}]})
+    narrowed = layout(NEW_CLIENT)
+    del narrowed["tables"]["m_abilities"]
+    schema = tmp_path / "narrowed-schema.json"
+    schema.write_text(json.dumps(narrowed), encoding="utf-8")
+    payload = tmp_path / "narrowed.msgpack"
+    payload.write_bytes(msgpack.packb({"m_items": [[1, "Sword"], [2, "Shield"]]}, use_bin_type=True))
+    target = MasterCatalog(case["data"], case["store"]).stage(payload, schema, "narrowed")["revision"]
+    with pytest.raises(MasterMigrationError, match="dropped"):
+        migrate(case["data"], target, schema_path=schema, apply=True)
+    assert case["store"].master()["revision"] == case["old"]

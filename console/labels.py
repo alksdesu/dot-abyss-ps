@@ -62,7 +62,6 @@ RULE_LABELS = {
     "tavern_max_skip": "酒馆单次跳过次数上限",
     "gacha_max_draws": "抽卡单次数量上限",
     "gacha_extra_pity_draws": "抽卡额外保底次数",
-    "gacha_mileage_draw_interval": "抽卡里程计数间隔",
     "gacha_expired_token_gold_per_token": "每枚过期抽卡代币兑换金币",
     "exchange_max_batch": "兑换单批数量上限",
     "item_max_batch": "道具单批使用上限",
