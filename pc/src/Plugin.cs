@@ -94,6 +94,7 @@ public sealed class Plugin : BasePlugin
         AffectionStoryPatches.Install(harmony);
         IdleExplorationLifecyclePatches.Install(Add);
         ProfileResponsePatches.Install(Add);
+        NullableFieldPatches.Install(Add);
         AdminSyncNativeState.Install(Add);
     }
 

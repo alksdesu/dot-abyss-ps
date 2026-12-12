@@ -18,6 +18,7 @@
     <Compile Include="..\src\ExceptionFrames.cs" Link="ExceptionFrames.cs" />
     <Compile Include="..\src\LoopbackProxyPolicy.cs" Link="LoopbackProxyPolicy.cs" />
     <Compile Include="..\src\OperationIdentities.cs" Link="OperationIdentities.cs" />
+    <Compile Include="..\src\NullableFieldPlan.cs" Link="NullableFieldPlan.cs" />
   </ItemGroup>
   <Import Project="..\ClientBuildProfile.targets" />
 </Project>

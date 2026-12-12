@@ -29,6 +29,12 @@ if (args.SequenceEqual(new[] { "--admin-sync" }))
     return;
 }
 
+if (args.SequenceEqual(new[] { "--nullable-fields" }))
+{
+    NullableFieldChecks.Run();
+    return;
+}
+
 var checks = 0;
 void Check(bool condition, string name)
 {
