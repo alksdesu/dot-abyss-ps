@@ -101,6 +101,12 @@ def rates(game, body):
                       for row in contents]}
 
 
+def ticket_lineups(game):
+    if "m_skin_gacha_ticket_lineups" not in game.catalog.tables:
+        return set()
+    return {row["m_payment_lineup_id"] for row in game.catalog.rows("m_skin_gacha_ticket_lineups")}
+
+
 def ticket_shop(game, body):
     from .gameplay_shop import count_entry, lineup_allowed, lineup_payment
 

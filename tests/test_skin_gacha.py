@@ -8,7 +8,8 @@ from dotabyss_ps.gameplay_delivery import deliver
 from dotabyss_ps.gameplay_gacha import gacha_state, settle_exec_rights
 from dotabyss_ps.gameplay_records import find
 from dotabyss_ps.gameplay_rules import load_rules
-from dotabyss_ps.gameplay_skin_gacha import execute, held_tickets, rates, status, ticket_shop
+from dotabyss_ps.gameplay_shop import listing
+from dotabyss_ps.gameplay_skin_gacha import execute, held_tickets, rates, status, ticket_lineups, ticket_shop
 from dotabyss_ps.newgame import build_initial_state
 from client_protocol import field_names
 from test_gameplay import gameplay_master
@@ -107,6 +108,20 @@ def test_ticket_shop_reports_the_shortage_for_the_remaining_draws(skin_game):
     bound = [row["m_payment_lineup_id"] for row in game.catalog.rows("m_skin_gacha_ticket_lineups") if row["m_skin_gacha_id"] == definition["id"]]
     assert [row["m_payment_lineup_id"] for row in result["lineups"]] == bound
     assert all(set(row) == field_names("Project.Api.SkinGachaTicketShopLineupEntity") and row["payment_count"] == 0 for row in result["lineups"])
+
+
+def test_ticket_products_are_sold_in_the_ticket_shop_only(skin_game, monkeypatch):
+    game, definition = skin_game
+    bound = {row["m_payment_lineup_id"] for row in game.catalog.rows("m_skin_gacha_ticket_lineups")}
+    listed = {row["m_payment_lineup_id"] for row in listing(game, {})["categories"]["commons"]}
+    assert bound and listed and not bound & listed
+    assert {row["m_payment_lineup_id"] for row in ticket_shop(game, {"m_skin_gacha_id": definition["id"]})["lineups"]} <= bound
+    banners = {row["id"]: row["asset_id"] for row in game.catalog.rows("m_payment_categories")}
+    categories = {row["id"]: row["m_payment_category_id"] for row in game.catalog.rows("m_payment_lineups")}
+    assert all(banners[categories[identifier]] for identifier in listed)
+    monkeypatch.delitem(game.catalog.tables, "m_skin_gacha_ticket_lineups")
+    assert ticket_lineups(game) == set()
+    assert bound <= {row["m_payment_lineup_id"] for row in listing(game, {})["categories"]["commons"]}
 
 
 def test_the_inventory_is_part_of_the_gacha_state_every_home_visit_checks(skin_game):

@@ -14,6 +14,7 @@ from .gameplay_login_state import login_data
 from .gameplay_receipts import feature_data
 from .gameplay_records import find, put, rows
 from .gameplay_routes import route
+from .gameplay_skin_gacha import ticket_lineups
 from .gameplay_statistics import record
 from .gameplay_wallet import grant_paid, timestamp
 from .protocol import decode_json
@@ -210,9 +211,11 @@ def listing(game, body):
     ensure_vip_weekly_counters(game)
     data = shop_data(game)
     categories = {r["id"] for r in game.catalog.rows("m_payment_categories")}
+    # Ticket shop products have no shop banner; the shop screen cannot load one for them.
+    reserved = ticket_lineups(game)
     commons = []
     for definition in sorted(game.catalog.rows("m_payment_lineups"), key=lambda r: (r["display_order"], r["id"])):
-        if not lineup_allowed(game, definition["id"]):
+        if definition["id"] in reserved or not lineup_allowed(game, definition["id"]):
             continue
         if not available(definition, game.now) or definition["m_payment_category_id"] not in categories:
             continue
