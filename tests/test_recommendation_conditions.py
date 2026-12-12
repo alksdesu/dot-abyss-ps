@@ -6,7 +6,9 @@ import pytest
 from dotabyss_ps.event_master import reopened_tables
 from dotabyss_ps.gameplay import Gameplay
 from dotabyss_ps.gameplay_catalog import GameplayCatalog, GameplayError
+from dotabyss_ps.gameplay_delivery import deliver
 from dotabyss_ps.gameplay_event_missions import record_clear
+from dotabyss_ps.gameplay_event_world import currency
 from dotabyss_ps.gameplay_events import event_data
 from dotabyss_ps.gameplay_recommendations import EVENT_TARGETS, collect, eligible, owner_context
 from dotabyss_ps.gameplay_records import put
@@ -270,19 +272,26 @@ def test_every_offer_condition_in_the_master_can_be_evaluated(recommendation_gam
         assert eligible(game, definition) in (True, False)
 
 
-@pytest.mark.parametrize("kind,progress", [(25, ("world_drop", "collected")), (26, ("world_raid", "clears"))])
-def test_world_event_offers_follow_their_own_event_progress(recommendation_game, kind, progress):
+def test_world_drop_offers_open_at_the_coins_gathered(recommendation_game):
     game = recommendation_game
-    definition = offer(game, kind)
+    definition = offer(game, 25)
     scope, event_id = owner_context(game.catalog, definition)
-    assert scope == "event" and game.catalog.get("m_events", event_id)["type"] == {25: 10, 26: 11}[kind]
+    event = game.catalog.get("m_events", event_id)
+    assert scope == "event" and event["type"] == 10
+    assert not eligible(game, definition)
+    coin = {"content_type": 54, "content_id": currency(game, event), "amount": definition["condition_value"] - 1}
+    deliver(game, [coin])
+    assert not eligible(game, definition)
+    deliver(game, [{**coin, "amount": 1}])
+    assert eligible(game, definition)
+
+
+def test_world_raid_offers_follow_their_own_event_progress(recommendation_game):
+    game = recommendation_game
+    definition = offer(game, 26)
+    scope, event_id = owner_context(game.catalog, definition)
+    assert scope == "event" and game.catalog.get("m_events", event_id)["type"] == 11
     data = joined(game, event_id)
     assert not eligible(game, definition)
-    required = definition["condition_value"]
-    if kind == 25:
-        data.setdefault(progress[0], {})[progress[1]] = required - 1
-        assert not eligible(game, definition)
-        data[progress[0]][progress[1]] = required
-    else:
-        data.setdefault(progress[0], {}).setdefault(progress[1], {})[str(definition["condition_id"])] = required
+    data.setdefault("world_raid", {}).setdefault("clears", {})[str(definition["condition_id"])] = definition["condition_value"]
     assert eligible(game, definition)

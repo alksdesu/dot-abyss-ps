@@ -70,6 +70,7 @@ RULE_LABELS = {
     "event_open_all": "开放全部已有活动（0/1）",
     "event_open_ids": "指定开放活动 ID",
     "event_daily_supply": "活动每日次数补给",
+    "world_drop_coins_per_stamina": "每点体力获得的世界掉落硬币",
     "event_miner_battle_seconds": "采矿战斗时限（秒）",
     "event_miner_recovery_limit": "采矿次数恢复上限",
     "event_miner_recovery_cost": "采矿次数恢复消耗",

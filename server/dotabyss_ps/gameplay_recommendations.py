@@ -141,8 +141,10 @@ def eligible(game, definition):
             required = game.rules.get("recommendation_board_sheet_requirements", {}).get(str(definition["id"]), required)
         return number(value, 0) >= number(required, 1)
     if kind == 25:
+        from .gameplay_event_world import collected
+
         owner_context(game.catalog, definition)
-        return counter(event_progress(game, target), "world_drop", "collected") >= required
+        return collected(game, game.catalog.get("m_events", target)) >= required
     if kind == 26:
         _, event_id = owner_context(game.catalog, definition)
         return counter(event_progress(game, event_id), "world_raid", "clears", str(target)) >= required

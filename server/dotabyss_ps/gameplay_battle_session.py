@@ -10,8 +10,7 @@ from .gameplay_receipts import feature_data, operation_digest
 from .gameplay_records import find, rows
 from .gameplay_drop_bonuses import party_bonus, saved_bonus
 from .gameplay_routes import route
-from .gameplay_stamina import settle_stamina
-from .gameplay_statistics import record
+from .gameplay_stamina import spend_stamina
 from .gameplay_story_progress import available_quests, clear_quest, prepare_story_state, quest_row, sequences
 
 
@@ -142,11 +141,7 @@ def create_session(game, definition, *, kind, quest_id, party_no, chapter_quest_
         boost_event_drops(game, event_id, stage, rewards, context_characters(context), identifier)
     spent = number(stamina, 0, 999)
     if spent:
-        parameter = settle_stamina(game.state, game.catalog, game.user_id, game.now)
-        if parameter["amount"] < spent:
-            raise GameplayError("Insufficient stamina", 409, 4093)
-        parameter["amount"] -= spent
-        record(game.progress, game.now, 130001, spent)
+        spend_stamina(game, spent)
     data["next_id"] = identifier + 1
     data["active"] = {
         "id": identifier, "kind": kind, "quest_type": quest_type, "quest_id": quest_id,

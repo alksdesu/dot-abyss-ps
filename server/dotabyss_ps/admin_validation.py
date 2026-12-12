@@ -422,6 +422,7 @@ def event_states(game, features):
     from .gameplay_event_box import box
     from .gameplay_event_missions import statistics
     from .gameplay_event_quest_state import QUEST_KINDS, saved_node
+    from .gameplay_event_world import WORLD_EVENTS, world_data
 
     data = features["events"]["data"]
     if not data:
@@ -432,7 +433,7 @@ def event_states(game, features):
     for key, entry in mapping(data["instances"]).items():
         identifier = key_id(key)
         event = game.catalog.get("m_events", identifier)
-        shape(entry, ("epoch",), ("quests", "board", "box", "miner", "mutant", "bonus", "battle_recovery", "mission_stats"))
+        shape(entry, ("epoch",), ("quests", "board", "box", "miner", "mutant", "bonus", "battle_recovery", "mission_stats", "world"))
         number(entry["epoch"])
         if identifier not in joined:
             raise GameplayError("Imported event progress has no participation record")
@@ -479,6 +480,10 @@ def event_states(game, features):
                 number(quest["last_party_no"], 1, 10)
                 for attempt in sequence(quest["details"], 3):
                     sequence(attempt, 10)
+        if "world" in entry:
+            if event["type"] not in WORLD_EVENTS:
+                raise GameplayError("Imported world progress belongs to a different event type")
+            world_data(game, event)
         if "bonus" in entry:
             number(shape(entry["bonus"], ("rolls",))["rolls"], 0)
         if "battle_recovery" in entry:

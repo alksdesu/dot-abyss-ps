@@ -16,7 +16,7 @@ from .gameplay_side_story_state import (
     prepare_side_story, progress, require_stage, require_story, stage_progress, stage_statuses,
     stages, story_completed, story_open, writable_stage,
 )
-from .gameplay_stamina import settle_stamina
+from .gameplay_stamina import spend_stamina
 from .gameplay_statistics import record
 from .gameplay_access import require_feature
 
@@ -145,12 +145,7 @@ def skip(game, body):
     first_id = number(battle["next_id"], 1, 2 ** 31 - 1 - count)
     cost = number(stage["stamina"], 0, 999)
     spent = cost * count
-    stamina = settle_stamina(game.state, game.catalog, game.user_id, game.now)
-    if stamina["amount"] < spent:
-        raise GameplayError("Insufficient stamina", 409, 4093)
-    stamina["amount"] -= spent
-    if spent:
-        record(game.progress, game.now, 130001, spent)
+    spend_stamina(game, spent)
     status = rows(game.state, "t_statuses")[0]
     before_exp, before_gold = status["character_exp"], status["gold"]
     from .gameplay_drop_bonuses import saved_bonus

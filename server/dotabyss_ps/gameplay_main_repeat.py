@@ -10,8 +10,7 @@ from .gameplay_catalog import GameplayError, number
 from .gameplay_receipts import operation_digest
 from .gameplay_records import rows
 from .gameplay_routes import route
-from .gameplay_stamina import settle_stamina
-from .gameplay_statistics import record
+from .gameplay_stamina import spend_stamina
 from .gameplay_story_progress import completed, prepare_story_state
 
 
@@ -97,12 +96,7 @@ def skip(game, body):
     first_id = number(data["next_id"], 1, 2 ** 31 - 1 - count)
     stamina = number(repeat["stamina"], 0, 999)
     spent = stamina * count
-    parameter = settle_stamina(game.state, game.catalog, game.user_id, game.now)
-    if parameter["amount"] < spent:
-        raise GameplayError("Insufficient stamina", 409, 4093)
-    parameter["amount"] -= spent
-    if spent:
-        record(game.progress, game.now, 130001, spent)
+    spend_stamina(game, spent)
     status = rows(game.state, "t_statuses")[0]
     before_exp, before_gold = status["character_exp"], status["gold"]
     party_no = prepare_story_state(game)["last_party_no"]

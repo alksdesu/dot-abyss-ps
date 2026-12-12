@@ -61,14 +61,14 @@ def append_entry(entries, fields):
     return entry
 
 
-def enqueue(game, rewards, title="Inventory overflow"):
+def enqueue(game, rewards, title="Inventory overflow", message="Items are available here when inventory space is free."):
     entries = presents(game)
     for reward in rewards:
         if reward["content_type"] not in PRESENT_CONTENT_TYPES:
             raise GameplayError("Reward cannot be displayed in the native present box", 503, 5036)
         append_entry(entries, {**reward, "begin_at": game.now.isoformat(), "end_at": None, "accepted_at": None,
                                "m_present_title_id": 0, "m_present_message_id": 0, "title": title,
-                               "message": "Items are available here when inventory space is free.", "is_subscription": 0})
+                               "message": message, "is_subscription": 0})
 
 
 def present_list(game, body):

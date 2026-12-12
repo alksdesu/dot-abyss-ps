@@ -59,6 +59,7 @@ from .gameplay_nether import NETHER_ROUTES
 from .gameplay_side_story import SIDE_STORY_ROUTES, prepare_side_story, replay_response as replay_side_story_response
 from .gameplay_events import EVENT_ROUTES
 from .gameplay_event_quests import EVENT_QUEST_ROUTES
+from .gameplay_event_world import WORLD_ROUTES
 from .gameplay_event_board import EVENT_BOARD_ROUTES
 from .gameplay_event_box import EVENT_BOX_ROUTES
 from .gameplay_skin_gacha import SKIN_GACHA_ROUTES
@@ -79,7 +80,7 @@ EXTRA_ROUTES = {**PROFILE_ROUTES, **CHARACTER_ROUTES, **EQUIPMENT_ROUTES, **PRES
                 **FRIEND_ROUTES, **SHOP_ROUTES, **LOGIN_ROUTES, **HOME_ROUTES, **STAMINA_ROUTES, **BATTLE_ROUTES, **REPEAT_ROUTES,
                 **TRAINING_ROUTES, **UNION_ROUTES, **ENCOUNTER_ROUTES, **DISASTER_ROUTES, **DISASTER_PARTY_ROUTES, **NETHER_ROUTES,
                 **SIDE_STORY_ROUTES, **EVENT_ROUTES, **EVENT_QUEST_ROUTES, **EVENT_BOARD_ROUTES, **EVENT_BOX_ROUTES, **EVENT_BONUS_ROUTES,
-                **EVENT_EFFECT_ROUTES, **MINER_ROUTES, **MUTANT_ROUTES, **ENCOUNTER_CAMPAIGN_ROUTES, **EVENT_MISSION_ROUTES}
+                **EVENT_EFFECT_ROUTES, **MINER_ROUTES, **MUTANT_ROUTES, **WORLD_ROUTES, **ENCOUNTER_CAMPAIGN_ROUTES, **EVENT_MISSION_ROUTES}
 
 GAMEPLAY_METHODS = {
     "api/tutorial/feature-exec": "POST", "api/character/new/check": "POST",

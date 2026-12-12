@@ -18,8 +18,7 @@ from .gameplay_receipts import operation_digest
 from .gameplay_records import rows
 from .gameplay_routes import route
 from .gameplay_side_story import party_characters
-from .gameplay_stamina import settle_stamina
-from .gameplay_statistics import record as record_statistic
+from .gameplay_stamina import spend_stamina
 
 
 def check(game, body, kind):
@@ -197,11 +196,7 @@ def skip(game, body, kind):
     first_id = number(data["next_id"], 1, 2 ** 31 - 1 - count)
     spent = spend_nonstamina(game, kind, node, count)
     if spent:
-        stamina = settle_stamina(game.state, game.catalog, game.user_id, game.now)
-        if stamina["amount"] < spent:
-            raise GameplayError("Insufficient stamina", 409, 4093)
-        stamina["amount"] -= spent
-        record_statistic(game.progress, game.now, 130001, spent)
+        spend_stamina(game, spent)
     status = rows(game.state, "t_statuses")[0]
     before_exp, before_gold = status["character_exp"], status["gold"]
     rewards = {field: [] for field in ("drops", "first_rewards", "clear_rewards")}

@@ -45,6 +45,19 @@ def settle_stamina(state, catalog, user_id, now):
     return stamina
 
 
+def spend_stamina(game, amount):
+    from .gameplay_event_world import collect_drops
+    from .gameplay_statistics import record
+
+    parameter = settle_stamina(game.state, game.catalog, game.user_id, game.now)
+    if parameter["amount"] < amount:
+        raise GameplayError("Insufficient stamina", 409, 4093)
+    parameter["amount"] -= amount
+    if amount:
+        record(game.progress, game.now, 130001, amount)
+        collect_drops(game, amount)
+
+
 def recovery_record(game):
     record = find(game.state, "t_stamina_recoveries")
     if record is None:
