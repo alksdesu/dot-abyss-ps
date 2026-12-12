@@ -11,6 +11,17 @@ LANGUAGE = "zh_Hant"
 SLOTS = re.compile(r"\{[^{}]*\}")
 NUMBERS = re.compile(r"\d+(?:[.,]\d+)*")
 TAGS = re.compile(r"</?[A-Za-z][^<>]*>|<#[0-9A-Fa-f]+>")
+NOVEL = re.compile(r"[a-z]{3}_[0-9]{6,14}")
+NOVEL_TAGS = re.compile(TAGS.pattern + "|</>")
+RUBY = re.compile(r"<ruby=[^<>]*>(.*?)</(?:ruby)?>", re.S)
+KANA = re.compile(r"[\u3040-\u309f\u30a1-\u30fa]")
+HAN = re.compile(r"[\u4e00-\u9fff]")
+FULLWIDTH_DIGITS = re.compile(r"[０-９]")
+QUOTES = {"「": "」", "『": "』"}
+CURLY_QUOTES = re.compile("[“”]")
+# Marks a translated line does not keep, with the ones Chinese text is written with.
+MARKS = {"〜": "～", "ー": "～", "─": "―"}
+FOREIGN_MARKS = re.compile(CURLY_QUOTES.pattern + "|[" + re.escape("".join(MARKS)) + "]")
 
 
 def read_json(path):
@@ -38,6 +49,62 @@ def validate_translation(source, translated):
             raise ValueError(f"Supplement changes {label}: {source[:100]!r}")
 
 
+def traditional(character):
+    # Big5 holds the characters Traditional Chinese is written with; most Simplified and Japanese forms are outside it.
+    try:
+        character.encode("big5")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
+def require_traditional(translated):
+    plain = TAGS.sub("", translated)
+    kana = "".join(dict.fromkeys(KANA.findall(plain)))
+    if kana:
+        raise ValueError("Translation keeps kana: " + kana[:20])
+    foreign = "".join(character for character in dict.fromkeys(HAN.findall(plain)) if not traditional(character))
+    if foreign:
+        raise ValueError("Translation uses Simplified or Japanese character forms: " + foreign[:20])
+
+
+def corner_quotes(text):
+    # Japanese text often closes a quotation with the mark that opened it, so only position tells the two sides apart.
+    sides = iter("「」" * (len(CURLY_QUOTES.findall(text)) // 2))
+    return CURLY_QUOTES.sub(lambda mark: next(sides, mark.group(0)), text)
+
+
+def quoted_whole(text):
+    closing = QUOTES.get(text[:1])
+    if closing is None or not text.endswith(closing):
+        return False
+    depth = 0
+    for index, character in enumerate(text):
+        depth += (character in QUOTES) - (character in QUOTES.values())
+        if depth == 0:
+            return index == len(text) - 1
+    return False
+
+
+def validate_novel(source, translated):
+    if not isinstance(source, str) or not source or not isinstance(translated, str) or not translated:
+        raise ValueError("Novel entries must contain nonempty source and translation strings")
+    # A reading is a Japanese gloss over the word it annotates, so a translated line carries the word alone.
+    if "<ruby" in translated:
+        raise ValueError("Novel translation keeps ruby markup")
+    expected = Counter(NOVEL_TAGS.findall(RUBY.sub(r"\1", source)))
+    if expected != Counter(NOVEL_TAGS.findall(translated)):
+        raise ValueError("Novel translation changes tags, expected: " + (" ".join(sorted(expected.elements())) or "none"))
+    if FULLWIDTH_DIGITS.search(translated):
+        raise ValueError("Novel translation keeps full-width digits")
+    foreign = "".join(dict.fromkeys(FOREIGN_MARKS.findall(translated)))
+    if foreign:
+        raise ValueError("Novel translation keeps marks Chinese text is not written with: " + foreign)
+    if quoted_whole(translated) and not quoted_whole(corner_quotes(source)):
+        raise ValueError("Novel translation wraps the whole line in quotes")
+    require_traditional(translated)
+
+
 def dictionary_path(root, name):
     parts = name.split("/")
     if (not parts or any(not re.fullmatch(r"[a-z][a-z0-9_-]*", part) for part in parts)
@@ -48,6 +115,29 @@ def dictionary_path(root, name):
     if not result.resolve().is_relative_to(root.resolve()):
         raise ValueError("Supplement path leaves the translation cache")
     return result
+
+
+def merge_novels(cache, novels):
+    planned, added = {}, 0
+    for path in sorted(novels.glob("*/" + LANGUAGE + ".json")):
+        name = path.parent.name
+        if not NOVEL.fullmatch(name):
+            raise ValueError("Invalid novel dictionary: " + name)
+        destination = cache / "novels" / name / (LANGUAGE + ".json")
+        upstream = read_json(destination) if destination.exists() else {}
+        values = read_json(path)
+        if not isinstance(upstream, dict) or not isinstance(values, dict):
+            raise ValueError("Novel supplement and target must be dictionaries: " + name)
+        for source, translated in values.items():
+            validate_novel(source, translated)
+            if not upstream.get(source):
+                upstream[source] = translated
+                added += 1
+        planned[destination] = upstream
+    for destination, data in planned.items():
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return added
 
 
 def merge_overrides(cache, overrides, corrections=None):

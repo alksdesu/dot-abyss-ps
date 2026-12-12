@@ -99,7 +99,7 @@ def progress(phase, message, percent):
 
 
 def prepare(source, plugin_source, client=None, *, notify=progress):
-    from translation_overlays import extend_mapping, merge_overrides
+    from translation_overlays import extend_mapping, merge_novels, merge_overrides
 
     integration = ROOT / "pc-translation"
     notify("validate", "Checking translation dictionaries", 50)
@@ -156,6 +156,7 @@ def prepare(source, plugin_source, client=None, *, notify=progress):
         fallback.write_text(json.dumps(merged, ensure_ascii=False), encoding="utf-8")
     shutil.copy2(tree / "manifest" / f"{LANGUAGE}.json", stage / f"source-manifest.{LANGUAGE}.json")
     supplements = merge_overrides(cache, integration / "overrides", integration / "corrections.json")
+    counts["novel_supplement_entries"] = merge_novels(cache, integration / "novels")
     rebuild_manifest(cache)
     counts["supplement_entries"] = supplements["added"]
     counts["corrected_entries"] = supplements["corrected"]
@@ -174,7 +175,8 @@ def prepare(source, plugin_source, client=None, *, notify=progress):
               "supplements": supplements,
               "integration_hashes": {path.relative_to(integration).as_posix(): digest(path) for path in integration.rglob("*")
                                      if path.is_file() and (path.suffix == ".patch" or path.name in ("mapping-overrides.json", "corrections.json")
-                                                            or path.is_relative_to(integration / "overrides"))},
+                                                            or path.is_relative_to(integration / "overrides")
+                                                            or path.is_relative_to(integration / "novels"))},
               "excluded_mappings": ["MNgWords"], "counts": counts,
               "files": {str(path.relative_to(stage)).replace("\\", "/"): digest(path) for path in stage.rglob("*") if path.is_file()}}
     (stage / "integration-manifest.json").write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")

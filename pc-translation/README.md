@@ -29,6 +29,26 @@
 
 安装脚本在合并补译前会自动校验格式化变量、数字、富文本标签与换行符。`mapping-overrides.json` 用于补充主表字段映射，`corrections.json` 用于修正已知词条。
 
+## 缺口补译
+
+官方更新后上游译文还没跟上的主表文本和剧情台词，用 `translate_missing.py` 找出并补齐。剧情脚本读自已暂存的客户端资源，需要先装好可选依赖（`pip install -e ".[analysis]"`）。
+
+```powershell
+.\.venv\Scripts\python.exe pc-translation\translate_missing.py
+```
+
+```powershell
+.\.venv\Scripts\python.exe pc-translation\translate_missing.py --novels
+```
+
+第一条列出主表缺口，第二条列出剧情台词、说话人名和开场标题的缺口，都只出报告。加上 `--translate` 才会调用接口补译：密钥放在环境变量 `DEEPSEEK_API_KEY` 里（变量名、接口地址和模型可用 `--key-variable`、`--endpoint`、`--model` 更换，接口需兼容 OpenAI 的 chat completions），`--only` 可限定字典或脚本。
+
+- 主表补译写入 `overrides/<字典>/zh_Hant.json`，剧情补译写入 `novels/<脚本>/zh_Hant.json`，安装时并入本地缓存；上游已有的条目始终优先。
+- 译文通过检查才会保存：占位符、数字、富文本标签与换行必须对得上；不得残留假名，汉字须是繁体字形；剧情台词去掉注音只留正文、全角数字改写、不整句加引号、拖长音和引号用中文标点。
+- `spellings.json` 是统一用字表（如「妳」写作「你」），跟随上游译文的用字。
+- `wording.json` 列出称呼与世界观用词的几种写法。每个角色沿用上游里自己已有的写法，没有先例时取多数角色的写法，再没有才用表里的默认写法；只剩一种写法可选时工具直接改写，其余情况附上原因退回重译。
+- 现有补译不符合当前规则时视为缺口，下次带 `--translate` 运行时连同旧译文和原因一起送修。
+
 ## 本地兼容补丁
 
 - 排除主表 `MNgWords`（屏蔽词表）的翻译映射，避免影响起名过滤规则。
