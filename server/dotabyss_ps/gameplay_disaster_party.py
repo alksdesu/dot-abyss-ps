@@ -4,6 +4,7 @@ from collections import Counter
 
 from .gameplay_catalog import GameplayError, number
 from .gameplay_disaster_state import prepare_disaster
+from .gameplay_economy import consume
 from .gameplay_party_state import put_party_row
 from .gameplay_receipts import feature_data
 from .gameplay_records import find, put, rows
@@ -28,7 +29,7 @@ def formations(game, party_no, quest_id, disaster_type=2):
         return {row["id"] for row in specific or candidates}
     boss_id = quest_boss(game, quest_id)
     candidates = [row for row in rows(game.state, "t_disaster_parties")
-                  if row["disaster_type"] == 2 and row["t_exploration_party_id"] in parties
+                  if row["disaster_type"] == disaster_type and row["t_exploration_party_id"] in parties
                   and row["m_disaster_boss_id"] in (0, boss_id)]
     specific = [row for row in candidates if row["m_disaster_boss_id"] == boss_id]
     selected = specific or candidates
@@ -48,9 +49,15 @@ def formation_fuel(game, party_no, quest_id, disaster_type=2):
     return number(cost, 0, 2 ** 31 - 1)
 
 
+def spend_formation_fuel(game, party_no, quest_id, disaster_type=2):
+    fuel = formation_fuel(game, party_no, quest_id, disaster_type)
+    if fuel:
+        consume(game, [{"content_type": 30, "content_id": 130001, "amount": fuel}])
+
+
 def edit(game, body):
     prepare_disaster(game)
-    kind = number(body["disaster_type"], 1, 4)
+    kind = number(body["disaster_type"], 1, 5)
     quest_id = number(body["m_disaster_quest_id"], 0)
     party_id = number(body["t_exploration_party_id"])
     if find(game.state, "t_exploration_parties", id=party_id) is None:
@@ -69,6 +76,10 @@ def edit(game, body):
         if definition["stage_type"] != 2:
             raise GameplayError("The event quest does not use a defensive formation", 400, 4007)
         available_lines = game.catalog.get("m_defend_stages", definition["stage_id"])["available_defence_line"]
+    elif kind == 5:
+        from .gameplay_event_world import formation_lines
+
+        available_lines, boss_id = formation_lines(game, quest_id), quest_boss(game, quest_id)
     elif quest_id:
         definition = game.catalog.get("m_disaster_quests", quest_id)
         boss_id = quest_boss(game, quest_id)

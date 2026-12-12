@@ -6,7 +6,7 @@ from .gameplay_battle_rewards import grant_display_rewards, settle_battle
 from .gameplay_battle_session import battle_state, create_session, session_view
 from .gameplay_catalog import GameplayError, identifiers, number, parse_timestamp
 from .gameplay_campaign_effects import boost_disaster_rewards
-from .gameplay_disaster_party import formation_fuel
+from .gameplay_disaster_party import spend_formation_fuel
 from .gameplay_disaster_state import (
     add_report, appearance_for_slot, boss_unlocked, candidates, choose_appearance, clear_slot,
     disaster_data, expire_slots, fill_daily_slots, level_definition, level_unlocked,
@@ -130,9 +130,7 @@ def start(game, body):
     previous = battle_state(game)["active"]
     result = create_session(game, definition, kind="disaster", quest_id=definition["id"], party_no=party_no, context=context)
     if previous is None:
-        cost = formation_fuel(game, party_no, definition["id"])
-        if cost:
-            consume(game, [{"content_type": 30, "content_id": 130001, "amount": cost}])
+        spend_formation_fuel(game, party_no, definition["id"])
     return result
 
 

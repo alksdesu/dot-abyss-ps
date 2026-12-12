@@ -3,15 +3,17 @@ from __future__ import annotations
 import copy
 from functools import partial
 
+from .gameplay_battle_modes import battle_mode
 from .gameplay_battle_rewards import attach_drops, stored_drop_probability, grant_display_rewards, settle_battle
 from .gameplay_battle_session import battle_state, create_session, session_view
 from .gameplay_battle_stages import build_stage
 from .gameplay_catalog import GameplayError, number
+from .gameplay_disaster_party import spend_formation_fuel
 from .gameplay_economy import consume
 from .gameplay_drop_bonuses import saved_bonus
 from .gameplay_event_effects import boost_event_drops
 from .gameplay_event_quest_state import (
-    QUEST_KINDS, node_record, prepare_event_quests, saved_node, selected_node,
+    QUEST_KINDS, cleared, node_record, prepare_event_quests, saved_node, selected_node,
 )
 from .gameplay_main_repeat import merged_drops, skipped_result
 from .gameplay_receipts import operation_digest
@@ -25,6 +27,8 @@ def check(game, body, kind):
     from .gameplay_events import require_event
 
     event = require_event(game, number(body["m_event_id"]), (kind.event_type,))
+    if not kind.recorded:
+        return {}
     prepare_event_quests(game, event)
     for node in game.catalog.rows(kind.nodes):
         if node["m_event_id"] == event["id"]:
@@ -66,7 +70,7 @@ def costs(kind, node, count=1):
         if cost_type == 1:
             return number(node["cost"], 0, 999) * count, [], 0
         raise GameplayError("Story-event ticket cost requires its event ticket binding", 503, 5036)
-    if kind.name == "hunt":
+    if kind.name in ("hunt", "world_raid"):
         cost_type, identifier = node["cost_content_type"], node["cost_content_id"]
         amount = number(node["cost_amount"], 0, 999) * count
         if cost_type == 120 and identifier == 5:
@@ -97,6 +101,11 @@ def characters(game, definition, party_no):
     return party_characters(game, party_no)
 
 
+def formation_quest(kind, definition):
+    # A raid quest fights with the defensive formation saved for the disaster quest it refers to.
+    return definition["ref_m_disaster_quest_id"] if kind.name == "world_raid" else 0
+
+
 def start(game, body, kind):
     event, node, definition, _ = selected_node(game, kind, body[kind.field], battle=True)
     party_no = number(body["party_no"], 0 if definition.get("m_fixed_party_id") else 1, 10)
@@ -105,8 +114,12 @@ def start(game, body, kind):
     beginning = battle_state(game)["active"] is None
     if beginning:
         spend_nonstamina(game, kind, node)
-    return create_session(game, definition, kind=f"event_{kind.name}", quest_id=definition["id"], party_no=party_no,
-                          stamina=context["stamina_spent"], context=context)
+    formation = formation_quest(kind, definition)
+    response = create_session(game, definition, kind=f"event_{kind.name}", quest_id=definition["id"], party_no=party_no,
+                              stamina=context["stamina_spent"], context=context, defensive_quest_id=formation)
+    if beginning and formation:
+        spend_formation_fuel(game, party_no, formation, battle_mode(f"event_{kind.name}").defensive_type)
+    return response
 
 
 def rewards_for(game, kind, node, *, first):
@@ -114,26 +127,10 @@ def rewards_for(game, kind, node, *, first):
             if row[kind.field] == node["id"] and bool(row.get("is_first_reward", 1)) == first]
 
 
-def finish(game, kind, session, stage_results):
-    from .gameplay_events import boost_event_rewards, event_additional_drop_rate, record_event_clear
+def mark_record(game, kind, native, event, session, stage_results):
+    from .gameplay_events import event_additional_drop_rate
 
     context = session["context"]
-    event = game.catalog.get("m_events", context["event_id"])
-    node = game.catalog.get(kind.nodes, context["stage_id"])
-    if node["m_event_id"] != event["id"]:
-        raise GameplayError("Stored event battle refers to another event")
-    entry = saved_node(game, kind, node)
-    native = node_record(game, kind, node["id"])
-    if native is None:
-        raise GameplayError("Event battle progress is missing")
-    status = rows(game.state, "t_statuses")[0]
-    before_exp, before_gold = status["character_exp"], status["gold"]
-    result = settle_battle(game, session, stage_results)["battle_result"]
-    result["first_rewards"] = [] if entry["first_claimed"] else grant_display_rewards(game, rewards_for(game, kind, node, first=True))
-    repeated = boost_event_rewards(game, event["id"], rewards_for(game, kind, node, first=False), context["party_characters"])
-    result["clear_rewards"] = grant_display_rewards(game, repeated)
-    entry.update(first_claimed=True, clears=number(entry["clears"] + 1, 1, 2 ** 31 - 1),
-                 party_no=session["party_no"], party_characters=list(context["party_characters"]))
     native["status"] = 99
     if kind.name != "speedrun":
         native.update(skip_extra_drop_probability=stored_drop_probability(game, session["battle_id"], kind=f"event_{kind.name}", ability_bonus=session.get("ability_extra_drop", 0)),
@@ -147,15 +144,43 @@ def finish(game, kind, session, stage_results):
             native["last_cleared_at"] = game.now.isoformat()
         else:
             native["updated_at"] = game.now.isoformat()
+
+
+def finish(game, kind, session, stage_results):
+    from .gameplay_events import boost_event_rewards, record_event_clear
+
+    context = session["context"]
+    event = game.catalog.get("m_events", context["event_id"])
+    node = game.catalog.get(kind.nodes, context["stage_id"])
+    if node["m_event_id"] != event["id"]:
+        raise GameplayError("Stored event battle refers to another event")
+    entry = saved_node(game, kind, node)
+    native = node_record(game, kind, node["id"])
+    if kind.recorded and native is None:
+        raise GameplayError("Event battle progress is missing")
+    status = rows(game.state, "t_statuses")[0]
+    before_exp, before_gold = status["character_exp"], status["gold"]
+    result = settle_battle(game, session, stage_results)["battle_result"]
+    result["first_rewards"] = [] if entry["first_claimed"] else grant_display_rewards(game, rewards_for(game, kind, node, first=True))
+    repeated = boost_event_rewards(game, event["id"], rewards_for(game, kind, node, first=False), context["party_characters"])
+    result["clear_rewards"] = grant_display_rewards(game, repeated)
+    entry.update(first_claimed=True, clears=number(entry["clears"] + 1, 1, 2 ** 31 - 1),
+                 party_no=session["party_no"], party_characters=list(context["party_characters"]))
+    if native is not None:
+        mark_record(game, kind, native, event, session, stage_results)
     record_event_clear(game, event, session["quest_id"], stage_results, context)
     released = prepare_event_quests(game, event)
     result.update(grant_gold=status["gold"] - before_gold, grant_character_exp=status["character_exp"] - before_exp,
                   before_character_exp=before_exp, after_character_exp=status["character_exp"])
     result.pop("event_drops", None)
-    if kind.name != "commission":
+    if kind.name not in ("commission", "world_raid"):
         result["is_explore_start"] = 0
-    if kind.name == "hunt":
+    if kind.name in ("hunt", "world_raid"):
         result["release_novel_event_ids"] = released
+    if kind.name == "world_raid":
+        from .gameplay_event_world import collected
+
+        result["personal_total_point"] = collected(game, event)
     return result
 
 
@@ -184,8 +209,8 @@ def abandon(game, body, kind):
 
 def skip(game, body, kind):
     count = number(body["skip_count"], 1, 100)
-    event, node, definition, native = selected_node(game, kind, body[kind.field], battle=True)
-    if native["status"] != 99:
+    event, node, definition, _ = selected_node(game, kind, body[kind.field], battle=True)
+    if not cleared(game, kind, node):
         raise GameplayError("Clear the event quest before skipping it")
     if kind.name in ("story", "training") and node["type"] == 3:
         raise GameplayError("This event challenge cannot be skipped")
@@ -203,7 +228,8 @@ def skip(game, body, kind):
     ability_bonus = saved_bonus(game, f"event_{kind.name}", definition["id"], entry["party_no"])
     for identifier in range(first_id, first_id + count):
         stage = build_stage(game, definition["stage_type"], definition["stage_id"], identifier,
-                            kind=f"event_{kind.name}", quest_id=definition["id"], party_no=entry["party_no"])
+                            kind=f"event_{kind.name}", quest_id=definition["id"], party_no=entry["party_no"],
+                            defensive_quest_id=formation_quest(kind, definition))
         reward_index = attach_drops(game, definition["id"], stage, identifier, kind=f"event_{kind.name}",
                                    party_no=entry["party_no"], ability_bonus=ability_bonus)
         boost_event_drops(game, event["id"], stage, reward_index, entry["party_characters"], identifier)
@@ -213,7 +239,7 @@ def skip(game, body, kind):
                    "ability_extra_drop": ability_bonus,
                    "result_schema": "exploration", "context": {"event_id": event["id"], "kind": f"event_{kind.name}",
                    "stage_id": node["id"], "stamina_spent": spent // count, "party_characters": entry["party_characters"], "is_skip": True}}
-        response = finish(game, kind, session, skipped_result(stage, definition["stage_type"]))
+        response = finish(game, kind, session, skipped_result(stage, definition["stage_type"], session["result_schema"]))
         for field in rewards:
             rewards[field].extend(response[field])
     data["next_id"] = first_id + count
@@ -224,7 +250,7 @@ def skip(game, body, kind):
 
 EVENT_QUEST_ROUTES = {}
 for _name, _kind in QUEST_KINDS.items():
-    _prefix = f"api/event/{_name}/"
+    _prefix = f"api/event/{_kind.route}/"
     for _path, _fields, _handler in (
         ("start-quest", f"{_kind.field} party_no", start), ("clear-quest", "stage_results", clear),
         ("close-quest", "play_time", abandon), ("surrender-quest", "play_time", abandon),
@@ -232,7 +258,7 @@ for _name, _kind in QUEST_KINDS.items():
         EVENT_QUEST_ROUTES[_prefix + _path] = route("POST", _fields, partial(_handler, kind=_kind))
     if _name != "training":
         EVENT_QUEST_ROUTES[_prefix + "check-quest"] = route("POST", "m_event_id", partial(check, kind=_kind))
-    if _name in ("story", "training", "hunt"):
+    if _name in ("story", "training", "hunt", "world_raid"):
         EVENT_QUEST_ROUTES[_prefix + "skip-quest"] = route("POST", f"{_kind.field} skip_count", partial(skip, kind=_kind))
     if _kind.staged:
         EVENT_QUEST_ROUTES[_prefix + "clear-story"] = route("POST", _kind.field, partial(clear_story, kind=_kind))

@@ -60,7 +60,7 @@ def abandon(game, body):
     return session_view(None)
 
 
-def skipped_result(stage, stage_type):
+def skipped_result(stage, stage_type, result_schema=None):
     enemies, _, floors, _ = stage_entities(stage)
     treasure_ranks = [rank for floor in floors.values()
                       for rank in (floor.get("role_option", {}).get("treasure_battle") or {}).get("ranks", [])]
@@ -70,7 +70,8 @@ def skipped_result(stage, stage_type):
     result = {"play_time": 0, "destroyed_enemies": sorted(enemies),
               "drop_items": [row["sid"] for row in stage["drops"] if row["sid"] not in treasure_drops or row["sid"] in chosen_drops],
               "mana_gem_count": 0, "top_fc_damage": 0, "average_fps": 0, "character_damages": []}
-    if stage_type == 1:
+    # A defence stage settled as an exploration reports the dungeon fields too, with no floor to pass.
+    if stage_type == 1 or result_schema == "exploration":
         result.update(total_damage=0, passed_floor_parts=sorted(floors), clear_rank=chosen_rank)
     return result
 

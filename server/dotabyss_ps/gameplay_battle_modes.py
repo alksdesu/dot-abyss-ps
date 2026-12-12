@@ -17,6 +17,7 @@ class BattleMode:
     result_schema: str | None = None
     grant_experience: bool = True
     reference_field: str = "id"
+    stage_enemies: bool = False
 
 
 BATTLE_MODES = {
@@ -55,6 +56,7 @@ BATTLE_MODES = {
                                "m_event_bonus_quest_view_enemies", "m_event_bonus_quest_stage_id", result_schema="exploration"),
     "event_speedrun": BattleMode(107, "m_event_speedrun_quests", "m_event_speedrun_quest_view_drops", "m_event_speedrun_quest_id",
                                   "m_event_speedrun_quest_view_enemies", "m_event_speedrun_quest_id", result_schema="exploration"),
+    "event_world_raid": BattleMode(108, "m_event_world_raid_quests", defensive_type=5, result_schema="exploration", stage_enemies=True),
 }
 
 

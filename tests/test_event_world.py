@@ -3,11 +3,14 @@ from datetime import timedelta
 
 import pytest
 
+from dotabyss_ps.admin_actions import apply_action
 from dotabyss_ps.admin_validation import event_states
 from dotabyss_ps.gameplay import Gameplay
 from dotabyss_ps.gameplay_catalog import GameplayCatalog, GameplayError, parse_timestamp
 from dotabyss_ps.gameplay_delivery import deliver
-from dotabyss_ps.gameplay_event_world import DROP, PERSONAL, SERVER, collected, currency, drop_top, rewards, world_data
+from dotabyss_ps.gameplay_event_world import (
+    DROP, PERSONAL, RAID, SERVER, collected, currency, drop_top, level_groups, raid_quests, raid_top, rewards, world_data,
+)
 from dotabyss_ps.gameplay_events import join
 from dotabyss_ps.gameplay_presents import presents
 from dotabyss_ps.gameplay_records import find, put
@@ -26,7 +29,7 @@ def world_game(master, kind, *, unlocked=True):
     game = Gameplay(state, {}, catalog, 7, parse_timestamp(event["open_at"]) + timedelta(days=1), load_rules())
     game.prepare()
     if unlocked:
-        put(game.state, "t_feature_locks", {"m_feature_lock_id": 1000 + kind.event_type}, {"is_unlocked": 1})
+        put(game.state, "t_feature_locks", {"m_feature_lock_id": 1000 + kind.event_type}, {"is_unlocked": True})
         join(game, {"m_event_id": event["id"]})
     return game, event
 
@@ -119,3 +122,28 @@ def test_world_progress_is_checked_when_a_save_is_imported(gameplay_master):
     data.pop("collected")
     with pytest.raises(GameplayError, match="different event type"):
         event_states(game, features)
+
+
+def test_raid_progress_is_checked_when_a_save_is_imported(gameplay_master):
+    game, event = world_game(gameplay_master, RAID)
+    raid_top(game, {"m_event_id": event["id"]})
+    features = game.progress["features"]
+    event_states(game, features)
+    data = world_data(game, event)
+    assert set(data) == {"received", "announced"} and data["announced"]
+    data["announced"].append(max(row["id"] for row in level_groups(game, event)) + 1)
+    with pytest.raises(GameplayError):
+        event_states(game, features)
+    data["announced"].pop()
+    del data["announced"]
+    with pytest.raises(GameplayError):
+        event_states(game, features)
+
+
+def test_the_console_completes_the_raid_quests_without_a_record_table(gameplay_master):
+    game, event = world_game(gameplay_master, RAID)
+    apply_action(game, "event.complete", {"event_id": event["id"]})
+    view = raid_top(game, {"m_event_id": event["id"]})
+    quests = sorted(row["id"] for row in raid_quests(game, event))
+    assert sorted(view["cleared_quest_ids"]) == sorted(view["received_quest_first_rewards"]) == quests != []
+    assert view["released_level_group_ids"] == [row["id"] for row in level_groups(game, event)] != []

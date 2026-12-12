@@ -11,6 +11,11 @@ class EventQuestKind:
     name: str
     event_type: int
     staged: bool = False
+    recorded: bool = True
+
+    @property
+    def route(self):
+        return self.name.replace("_", "-")
 
     @property
     def nodes(self):
@@ -36,6 +41,8 @@ class EventQuestKind:
 QUEST_KINDS = {kind.name: kind for kind in (
     EventQuestKind("story", 3, True), EventQuestKind("training", 8, True), EventQuestKind("hunt", 5),
     EventQuestKind("commission", 7), EventQuestKind("speedrun", 9),
+    # The raid has no player record table; its progress lives in the saved quest entries alone.
+    EventQuestKind("world_raid", 11, recorded=False),
 )}
 
 
@@ -52,9 +59,9 @@ def saved_node(game, kind, node):
     data = quest_data(game, node["m_event_id"])
     key = f"{kind.name}:{node['id']}"
     if key not in data:
-        native = find(game.state, kind.records, **{kind.field: node["id"]})
-        cleared = native is not None and native["status"] == 99
-        data[key] = {"clears": int(cleared), "first_claimed": cleared, "party_no": 1, "party_characters": []}
+        native = node_record(game, kind, node["id"])
+        done = native is not None and native["status"] == 99
+        data[key] = {"clears": int(done), "first_claimed": done, "party_no": 1, "party_characters": []}
     entry = data[key]
     if not isinstance(entry, dict) or set(entry) != {"clears", "first_claimed", "party_no", "party_characters"}:
         raise GameplayError("Stored event quest state is invalid")
@@ -67,7 +74,12 @@ def saved_node(game, kind, node):
 
 
 def node_record(game, kind, identifier):
-    return find(game.state, kind.records, **{kind.field: identifier})
+    return find(game.state, kind.records, **{kind.field: identifier}) if kind.recorded else None
+
+
+def cleared(game, kind, node):
+    record = node_record(game, kind, node["id"])
+    return saved_node(game, kind, node)["clears"] > 0 if record is None else record["status"] == 99
 
 
 def prerequisite_ids(game, kind, node):
@@ -96,6 +108,10 @@ def prerequisite_ids(game, kind, node):
 def released(game, kind, node):
     from .gameplay_events import event_available
 
+    if kind.name == "world_raid":
+        from .gameplay_event_world import level_released
+
+        return level_released(game, node)
     field = "released_at" if kind.name == "commission" else "open_at"
     if not event_available(game, node["m_event_id"], node, start=field):
         return False
@@ -161,7 +177,7 @@ def release_novels(game, kind, event):
 
 def prepare_event_quests(game, event):
     kind = next((kind for kind in QUEST_KINDS.values() if kind.event_type == event["type"]), None)
-    if kind is None or kind.nodes not in game.catalog.tables:
+    if kind is None or not kind.recorded or kind.nodes not in game.catalog.tables:
         return []
     if kind.name == "training":
         from .gameplay_events import event_supply
@@ -196,7 +212,7 @@ def selected_node(game, kind, identifier, *, battle=False):
     event = require_event(game, node["m_event_id"], (kind.event_type,))
     prepare_event_quests(game, event)
     record = node_record(game, kind, node["id"])
-    if record is None or not record["status"] or not released(game, kind, node):
+    if kind.recorded and (record is None or not record["status"]) or not released(game, kind, node):
         raise GameplayError("Event quest is not unlocked")
     if kind.staged and (node["type"] == 1) == battle:
         raise GameplayError("Event stage does not match this endpoint")

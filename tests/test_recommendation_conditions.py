@@ -293,5 +293,6 @@ def test_world_raid_offers_follow_their_own_event_progress(recommendation_game):
     assert scope == "event" and game.catalog.get("m_events", event_id)["type"] == 11
     data = joined(game, event_id)
     assert not eligible(game, definition)
-    data.setdefault("world_raid", {}).setdefault("clears", {})[str(definition["condition_id"])] = definition["condition_value"]
+    data.setdefault("quests", {})[f"world_raid:{definition['condition_id']}"] = {
+        "clears": definition["condition_value"], "first_claimed": True, "party_no": 1, "party_characters": []}
     assert eligible(game, definition)

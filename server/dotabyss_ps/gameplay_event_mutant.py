@@ -6,7 +6,7 @@ from .gameplay_battle_rewards import grant_display_rewards, settle_battle, valid
 from .gameplay_battle_session import battle_state, create_session, session_view
 from .gameplay_catalog import GameplayError, number
 from .gameplay_economy import consume
-from .gameplay_disaster_party import formation_fuel
+from .gameplay_disaster_party import spend_formation_fuel
 from .gameplay_events import event_data, event_supply, record_event_clear, require_event
 from .gameplay_event_battle_common import active, context, elapsed, epoch, finish, recovery_counter, replay
 from .gameplay_main_repeat import merged_drops, skipped_result
@@ -99,9 +99,7 @@ def start(game, body, *, is_skip=False):
     response = create_session(game, definition, kind="event_mutant", quest_id=definition["id"], party_no=party_no,
                               context=metadata, defensive_type=3, defensive_quest_id=definition["id"])
     if previous is None:
-        fuel = formation_fuel(game, party_no, definition["id"], disaster_type=3)
-        if fuel:
-            consume(game, [{"content_type": 30, "content_id": 130001, "amount": fuel}])
+        spend_formation_fuel(game, party_no, definition["id"], disaster_type=3)
         row["challenge_count"] += 1
         event_supply(game, event["id"])["amount"] -= 1
     data["last_party_no"] = party_no

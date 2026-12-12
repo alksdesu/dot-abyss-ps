@@ -147,7 +147,7 @@ def eligible(game, definition):
         return collected(game, game.catalog.get("m_events", target)) >= required
     if kind == 26:
         _, event_id = owner_context(game.catalog, definition)
-        return counter(event_progress(game, event_id), "world_raid", "clears", str(target)) >= required
+        return counter(event_progress(game, event_id), "quests", f"world_raid:{target}", "clears") >= required
     if kind == 22:
         from .gameplay_event_missions import evaluator_for_mission
 

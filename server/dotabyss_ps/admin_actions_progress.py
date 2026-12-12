@@ -296,23 +296,24 @@ def event_supply(game, args):
 
 
 def event_progress(game, args):
-    from .gameplay_event_quest_state import QUEST_KINDS, prepare_event_quests, saved_node
+    from .gameplay_event_quest_state import QUEST_KINDS, node_record, prepare_event_quests, saved_node
     from .gameplay_events import require_event
 
     no_battle(game)
     event = require_event(game, args["event_id"])
     kind = next((kind for kind in QUEST_KINDS.values() if kind.event_type == event["type"]), None)
     if kind is None:
-        raise GameplayError("此编辑器适用于剧情、狩猎、委托、养成和竞速活动；其他玩法使用各自操作")
+        raise GameplayError("此编辑器适用于剧情、狩猎、委托、养成、竞速和连合迎击战活动；其他玩法使用各自操作")
     prepare_event_quests(game, event)
     count = 0
     for node in game.catalog.rows(kind.nodes):
         if node["m_event_id"] != event["id"]:
             continue
-        record = find(game.state, kind.records, **{kind.field: node["id"]})
-        record["status"] = 99
-        if kind.name in ("speedrun", "commission"):
-            record["clear_time"] = args["clear_time"]
+        if kind.recorded:
+            record = node_record(game, kind, node["id"])
+            record["status"] = 99
+            if kind.name in ("speedrun", "commission"):
+                record["clear_time"] = args["clear_time"]
         entry = saved_node(game, kind, node)
         entry.update(clears=max(1, entry["clears"]), first_claimed=True)
         count += 1
@@ -428,7 +429,7 @@ OPERATIONS = [
     (spec("side_story.complete", "story", "完成常驻外传", selection_fields("m_side_stories"), timing="page"), side_story_complete),
     (spec("event.join", "event", "参加活动", [*selection_fields("m_events"), field("unlock_entry", "同时开放活动入口", "boolean", default=True)], timing="page"), event_join),
     (spec("event.supply", "event", "设置活动次数", [field("event_id", "活动", source="m_events", min=1), field("type", "次数类型", min=1, max=100, default=1), field("amount", "数量", max=100000)], timing="page"), event_supply),
-    (spec("event.complete", "event", "完成活动已有关卡", [field("event_id", "活动", source="m_events", min=1), field("clear_time", "通关毫秒数", min=1, max=86400000, default=60000)], description="支持剧情、狩猎、委托、养成、竞速；不发放首通奖励。", timing="page"), event_progress),
+    (spec("event.complete", "event", "完成活动已有关卡", [field("event_id", "活动", source="m_events", min=1), field("clear_time", "通关毫秒数", min=1, max=86400000, default=60000)], description="支持剧情、狩猎、委托、养成、竞速、连合迎击战；不发放首通奖励。", timing="page"), event_progress),
     (spec("event.reset", "event", "重置整个活动实例", [field("event_id", "活动", source="m_events", min=1), field("allow_duplicate_rewards", "允许重新获取活动奖励", "boolean", default=False)], timing="page"), event_reset),
     (spec("event.statistic", "event", "修改活动任务战绩", [field("event_id", "活动", source="m_events", min=1), *STAT_FIELDS], timing="page"), event_statistic),
     (spec("mission.statistic", "mission", "修改任务累计统计", STAT_FIELDS, timing="page"), statistic),
