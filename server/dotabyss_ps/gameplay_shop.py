@@ -207,6 +207,16 @@ def limited_login_view(game, bonus_type):
     return result
 
 
+def lineup_step_view(game):
+    result = []
+    # The client reads step as the last one bought; the save keeps the one to buy next.
+    for key, upcoming in shop_data(game)["steps"].items():
+        bought = [r["step"] for r in game.catalog.rows("m_payment_lineup_steps") if r["m_payment_lineup_id"] == int(key) and r["step"] < upcoming]
+        if bought:
+            result.append({"user_id": game.user_id, "m_payment_lineup_id": int(key), "step": max(bought)})
+    return result
+
+
 def listing(game, body):
     ensure_vip_weekly_counters(game)
     data = shop_data(game)
@@ -233,7 +243,7 @@ def listing(game, body):
     recommends = [{"m_payment_recommend_id": r["m_payment_recommend_id"], "payment_count": r["purchase_count"], "end_at": r["end_at"], "is_new": r["is_new"]} for r in recommend_view(game)]
     return {"categories": {"commons": commons, "recommends": recommends, "subscriptions": subscriptions},
             "t_login_thirty_days_bonuses": limited_login_view(game, 92),
-            "t_payment_lineup_steps": [{"user_id": game.user_id, "m_payment_lineup_id": int(key), "step": value} for key, value in data["steps"].items()]}
+            "t_payment_lineup_steps": lineup_step_view(game)}
 
 
 def purchase(game, identifier):

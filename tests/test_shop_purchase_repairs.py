@@ -193,3 +193,41 @@ def test_premium_pass_access_is_sold_while_its_pass_runs(gameplay_master):
         game.now = parse_timestamp(season["end_at"]) + timedelta(seconds=1)
         with pytest.raises(GameplayError):
             validate_purchase(game, payment["id"])
+
+
+def step_lineups(catalog):
+    lineups = {}
+    for row in sorted(catalog.rows("m_payment_lineup_steps"), key=lambda row: row["step"]):
+        lineups.setdefault(row["m_payment_lineup_id"], []).append(row)
+    return lineups
+
+
+def reported_steps(game):
+    return {row["m_payment_lineup_id"]: row["step"] for row in listing(game, {})["t_payment_lineup_steps"]}
+
+
+def test_step_lineup_reports_the_last_step_bought(setup_gameplay, monkeypatch):
+    c = setup_gameplay
+    call(c, "api/user")
+    monkeypatch.setattr("dotabyss_ps.gameplay_shop.lineup_allowed", lambda *_: True)
+    base = local_game(c)
+    lineups = step_lineups(base.catalog)
+    assert lineups
+    for identifier, steps in lineups.items():
+        opened = parse_timestamp(base.catalog.get("m_payment_lineups", identifier)["start_at"]) + timedelta(days=1)
+        game = Gameplay(copy.deepcopy(base.state), copy.deepcopy(base.progress), base.catalog, base.user_id, opened)
+        assert identifier not in reported_steps(game)
+        for row in steps:
+            purchase(game, row["m_payment_id"])
+            assert reported_steps(game)[identifier] == row["step"]
+            assert game.shop({})["t_payment_lineup_steps"] == listing(game, {})["t_payment_lineup_steps"]
+
+
+def test_step_progress_is_reported_only_for_steps_already_bought(setup_gameplay):
+    c = setup_gameplay
+    call(c, "api/user")
+    game = local_game(c)
+    lineups = step_lineups(game.catalog)
+    identifier, steps = next(iter(lineups.items()))
+    shop_data(game)["steps"].update({str(identifier): steps[0]["step"], str(max(lineups) + 1): steps[-1]["step"]})
+    assert reported_steps(game) == {}
