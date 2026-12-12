@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 from dotabyss_ps.gameplay_catalog import GameplayCatalog, JST
 from dotabyss_ps.gameplay_encounter import encounter_options
+from dotabyss_ps.gameplay_encounter_campaign import bonus_appearances
 from test_gameplay import NOW, call, gameplay_master, setup_gameplay, snapshot
 from test_training_encounter_modes import clock, prepare, records, supply, victory
 
@@ -32,12 +33,56 @@ def test_campaign_encounters_stay_available_beyond_their_last_level_tier(gamepla
         assert encounter_options(game, campaign["m_idle_exploration_encount_group_id"], highest), campaign["id"]
 
 
+def test_bonus_appearances_follow_the_appearance_table():
+    columns = {
+        "m_encounter_campaign_quests": ("id", "group_id", "exploration_level", "m_encounter_quest_id"),
+        "m_encounter_campaign_bonus_quests": ("id", "group_id", "m_encounter_quest_id", "bonus_quest_time_limit",
+                                              "m_encounter_campaign_bonus_quest_appear_group_id"),
+        "m_encounter_campaign_bonus_quest_appears": ("id", "group_id", "m_encounter_quest_id"),
+    }
+    tables = {
+        "m_encounter_campaign_quests": [[1, 5, 20, 102], [2, 5, 10, 101], [3, 6, 10, 109]],
+        "m_encounter_campaign_bonus_quests": [[1, 5, 201, 60, 71], [2, 5, 202, 60, 72], [3, 6, 209, 60, 71]],
+        "m_encounter_campaign_bonus_quest_appears": [[1, 71, 102], [2, 71, 101], [3, 71, 109], [4, 72, 102], [5, 73, 101]],
+    }
+    schema = {"tables": {name: [{"name": key} for key in fields] for name, fields in columns.items()}}
+    game = SimpleNamespace(catalog=GameplayCatalog(tables, schema))
+    definition = {"m_encounter_campaign_quest_group_id": 5, "m_encounter_campaign_bonus_quest_group_id": 5}
+    assert bonus_appearances(game, definition) == [
+        {"m_encounter_quest_id": 101, "m_encounter_quest_id_bonus": 201, "exploration_level": 10},
+        {"m_encounter_quest_id": 102, "m_encounter_quest_id_bonus": 201, "exploration_level": 20},
+        {"m_encounter_quest_id": 102, "m_encounter_quest_id_bonus": 202, "exploration_level": 20}]
+
+
+def test_campaign_listing_offers_every_bonus_quest_the_quest_met_at_each_level(setup_gameplay):
+    c = setup_gameplay
+    prepare(c, chapters=True)
+    catalog = GameplayCatalog(c.tables, c.schema)
+    campaign = catalog.get("m_encounter_campaigns", 10000)
+    levels = {row["m_encounter_quest_id"]: row["exploration_level"] for row in catalog.rows("m_encounter_campaign_quests")
+              if row["group_id"] == campaign["m_encounter_campaign_quest_group_id"]}
+    bonuses = {row["m_encounter_quest_id"] for row in catalog.rows("m_encounter_campaign_bonus_quests")
+               if row["group_id"] == campaign["m_encounter_campaign_bonus_quest_group_id"]}
+    spans = {row["m_encounter_quest_id"]: range(row["border_enemy_level_low"], row["border_enemy_level_high"] + 1)
+             for row in catalog.rows("m_idle_exploration_encounters") if row["group_id"] == campaign["m_idle_exploration_encount_group_id"]}
+    encounters = call(c, "api/idle-exploration/campaign/10000", method="GET")["encounters"]
+    assert all(entry["exploration_level"] == levels[entry["m_encounter_quest_id"]] for entry in encounters)
+    groups = {}
+    for entry in encounters:
+        groups.setdefault(entry["m_encounter_quest_id_bonus"], []).append(entry["m_encounter_quest_id"])
+    assert set(groups) == bonuses and all(len(quests) == len(set(quests)) for quests in groups.values())
+    met = {row["enemy_level"] for row in catalog.rows("m_idle_exploration_levels")} & {level for span in spans.values() for level in span}
+    assert met
+    for enemy_level in met:
+        assert all(sum(enemy_level in spans[quest] for quest in quests) == 1 for quests in groups.values()), enemy_level
+
+
 def test_campaign_join_supply_and_listing_are_idempotent(setup_gameplay):
     c = setup_gameplay
     prepare(c, chapters=True)
     assert supply(c, 4)["amount"] == 3
     view = call(c, "api/idle-exploration/campaign/10000", method="GET")
-    assert view["extend_map_areas"] == [701] and len(view["encounters"]) == 10
+    assert view["extend_map_areas"] == [701] and view["encounters"]
     assert view["additional_encounter_supply"] == 3 and view["require_clear_count"] == 2
     call(c, "api/idle-exploration/campaign/join", {"m_encounter_campaign_id": 10000})
     assert supply(c, 4)["amount"] == supply(c, 4)["capacity"] == 6

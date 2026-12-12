@@ -97,14 +97,34 @@ def campaign_areas(game, definition):
             if row["group_id"] == definition["m_encounter_campaign_map_area_group_id"]]
 
 
-def mappings(game, definition):
+def campaign_tiers(game, definition):
     quests = sorted([row for row in game.catalog.rows("m_encounter_campaign_quests")
                      if row["group_id"] == definition["m_encounter_campaign_quest_group_id"]], key=lambda row: (row["exploration_level"], row["id"]))
     bonuses = sorted([row for row in game.catalog.rows("m_encounter_campaign_bonus_quests")
                       if row["group_id"] == definition["m_encounter_campaign_bonus_quest_group_id"]], key=lambda row: row["id"])
     if not quests or len(quests) != len(bonuses):
         raise GameplayError("Encounter campaign quest tiers are incomplete", 503, 5036)
-    return list(zip(quests, bonuses))
+    return quests, bonuses
+
+
+def mappings(game, definition):
+    return list(zip(*campaign_tiers(game, definition)))
+
+
+def appearing_quests(game, bonus):
+    return {row["m_encounter_quest_id"] for row in game.catalog.rows("m_encounter_campaign_bonus_quest_appears")
+            if row["group_id"] == bonus["m_encounter_campaign_bonus_quest_appear_group_id"]}
+
+
+def bonus_appearances(game, definition):
+    quests, bonuses = campaign_tiers(game, definition)
+    entries = []
+    # The client groups these by bonus quest and shows, in each group, the quest met at the player's level.
+    for bonus in bonuses:
+        allowed = appearing_quests(game, bonus)
+        entries.extend({"m_encounter_quest_id": quest["m_encounter_quest_id"], "m_encounter_quest_id_bonus": bonus["m_encounter_quest_id"],
+                        "exploration_level": quest["exploration_level"]} for quest in quests if quest["m_encounter_quest_id"] in allowed)
+    return entries
 
 
 def listing(game, body):
@@ -119,8 +139,7 @@ def listing(game, body):
     missions = {"daily": listed["limited_daily"], "weekly": [], "achievement": [], "limited": listed["limited"]}
     return {"additional_encounter_supply": definition["additional_encounter_supply"], "extend_map_areas": campaign_areas(game, definition),
             "missions": missions, "require_clear_count": max(0, definition["require_clear_count_for_bonus"] - entry.get("bonus_progress", 0)),
-            "encounters": [{"m_encounter_quest_id": quest["m_encounter_quest_id"], "m_encounter_quest_id_bonus": bonus["m_encounter_quest_id"],
-                            "exploration_level": quest["exploration_level"]} for quest, bonus in mappings(game, definition)]}
+            "encounters": bonus_appearances(game, definition)}
 
 
 def join(game, body):
@@ -234,9 +253,7 @@ def record_clear(game, encounter, *, session=None, stage_results=None):
     tiers = mappings(game, definition)
     eligible = [(quest, bonus) for quest, bonus in tiers if quest["exploration_level"] <= level]
     quest, bonus = eligible[-1] if eligible else tiers[0]
-    allowed = {row["m_encounter_quest_id"] for row in game.catalog.rows("m_encounter_campaign_bonus_quest_appears")
-               if row["group_id"] == bonus["m_encounter_campaign_bonus_quest_appear_group_id"]}
-    if identifier not in allowed:
+    if identifier not in appearing_quests(game, bonus):
         return
     entry["bonus_progress"] -= needed
     entry["pending_bonus"] = {"quest_id": bonus["m_encounter_quest_id"], "party_no": encounter["encount_party_no"],
