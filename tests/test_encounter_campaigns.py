@@ -3,15 +3,17 @@ from datetime import datetime, timedelta
 
 from types import SimpleNamespace
 
+import pytest
+
 from dotabyss_ps.gameplay_catalog import GameplayCatalog, JST
 from dotabyss_ps.gameplay_encounter import encounter_options
 from dotabyss_ps.gameplay_encounter_campaign import bonus_appearances
 from test_gameplay import NOW, call, gameplay_master, setup_gameplay, snapshot
-from test_training_encounter_modes import clock, prepare, records, supply, victory
+from test_training_encounter_modes import clock, edit, prepare, records, supply, victory
 
 
-def start_campaign(context):
-    prepare(context, chapters=True)
+def start_campaign(context, chapters=True):
+    prepare(context, chapters=chapters)
     call(context, "api/idle-exploration/campaign/join", {"m_encounter_campaign_id": 10000})
     call(context, "api/party/idle-exploration/edit", {"party_no": 1, "characters": [{"position_no": 1, "t_character_id": 1, "t_weapon_id": 0}]})
     call(context, "api/party/idle-exploration/assign", {"party_no": 1, "assign_to": 701})
@@ -116,6 +118,31 @@ def test_campaign_normal_clears_generate_bonus_and_bonus_does_not_recurse(setup_
     assert sum(entry["clear_counts"].values()) == 3 and entry["bonus_progress"] == 0
     assert not any(row["encount_type"] == 11 for row in records(c)["t_idle_exploration_encounters"]["up"])
     assert supply(c, 4)["amount"] == 3
+
+
+@pytest.mark.parametrize("level", [7, None])
+def test_bonus_quest_shares_the_tier_of_the_cleared_quest_and_is_announced(setup_gameplay, monkeypatch, level):
+    c = setup_gameplay
+    catalog = GameplayCatalog(c.tables, c.schema)
+    start_campaign(c, chapters=level is None)
+    if level:
+        point = next(row["require_point"] for row in catalog.rows("m_idle_exploration_levels") if row["level"] == level)
+        edit(c, lambda state, _: state["records"]["t_idle_exploration_statuses"]["up"][0].update(point=point))
+    cleared = []
+    for index in (1, 2):
+        clock(monkeypatch, NOW + timedelta(seconds=index * 110))
+        call(c, "api/idle-exploration", {"sequence": ""})
+        row = campaign_encounter(c)
+        call(c, "api/idle-exploration/encounter/start-quest", {"t_idle_exploration_encounter_id": row["id"], "party_no": 1})
+        cleared.append((row["m_encounter_quest_id"], call(c, "api/idle-exploration/encounter/clear-quest", victory(c))))
+    campaign = catalog.get("m_encounter_campaigns", 10000)
+    first = min(row["m_encounter_quest_id"] for row in catalog.rows("m_encounter_campaign_quests")
+                if row["group_id"] == campaign["m_encounter_campaign_quest_group_id"])
+    quest, bonus = (catalog.get("m_encounter_quests", identifier) for identifier in (cleared[1][0], campaign_encounter(c, 11)["m_encounter_quest_id"]))
+    assert quest["id"] not in (first, bonus["id"])
+    assert (bonus["stage_id"], bonus["recommended_power"]) == (quest["stage_id"], quest["recommended_power"])
+    assert "bonus_encounter_quest_appear" not in (cleared[0][1]["notifies"] or {})
+    assert cleared[1][1]["notifies"]["bonus_encounter_quest_appear"] == [{"m_encounter_quest_id": bonus["id"]}]
 
 
 def test_expired_campaign_preserves_started_battle_and_disallows_new_join(setup_gameplay, monkeypatch):

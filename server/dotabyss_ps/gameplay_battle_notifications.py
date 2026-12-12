@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from .gameplay_encounter_campaign import BONUS_ENCOUNTER
+
 
 NOTIFICATION_FIELDS = """
 chapter_clear chapter_quest_open chapter_story_open chapter_total_evaluate payment_recommend_release
@@ -39,6 +41,10 @@ def battle_notifications(before, after, catalog=None):
     messages["event_bonus_quest_occurred"] = [{"m_event_bonus_quest_stage_id": row["m_event_bonus_quest_stage_id"]}
                                               for row in after["t_event_bonus_quests"]["up"]
                                               if row["m_event_bonus_quest_stage_id"] and old_bonus.get(row["m_event_id"]) != row["m_event_bonus_quest_stage_id"]]
+    old_encounters = {row["id"] for row in before["t_idle_exploration_encounters"]["up"]}
+    messages["bonus_encounter_quest_appear"] = [{"m_encounter_quest_id": row["m_encounter_quest_id"]}
+                                                for row in after["t_idle_exploration_encounters"]["up"]
+                                                if row["encount_type"] == BONUS_ENCOUNTER and row["id"] not in old_encounters]
     old_bosses = {row["m_disaster_boss_id"] for row in before["t_disaster_bosses"]["up"]}
     messages["disaster_boss_unlock"] = [{"m_disaster_boss_id": row["m_disaster_boss_id"]}
                                        for row in after["t_disaster_bosses"]["up"] if row["m_disaster_boss_id"] not in old_bosses]

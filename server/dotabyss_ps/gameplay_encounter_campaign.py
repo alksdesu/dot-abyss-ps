@@ -7,6 +7,8 @@ from .gameplay_catalog import GameplayError, number, parse_timestamp
 from .gameplay_records import find, put, rows
 from .gameplay_routes import route
 
+BONUS_ENCOUNTER = 11
+
 
 def campaign_data(game):
     from .gameplay_encounter import progress
@@ -221,7 +223,7 @@ def settle_campaigns(game):
         progress(game)["next_id"] += 1
         expires = clip_expiration(game, definition, game.now + timedelta(seconds=pending["time_limit"]))
         row = put(game.state, "t_idle_exploration_encounters", {"id": identifier}, {
-            "encount_type": 11, "encount_party_no": pending["party_no"], "m_idle_exploration_map_area_id": pending["area_id"],
+            "encount_type": BONUS_ENCOUNTER, "encount_party_no": pending["party_no"], "m_idle_exploration_map_area_id": pending["area_id"],
             "m_encounter_quest_id": pending["quest_id"], "begin_at": game.now.isoformat(), "end_at": expires.isoformat()}, game.user_id)
         register_encounter(game, row, definition, bonus=True)
         entry["pending_bonus"] = None
@@ -249,11 +251,9 @@ def record_clear(game, encounter, *, session=None, stage_results=None):
     needed = number(definition["require_clear_count_for_bonus"], 1, 100000)
     if entry["bonus_progress"] < needed or entry["pending_bonus"] is not None:
         return
-    level = rows(game.state, "t_idle_exploration_statuses")[0]["level"]
-    tiers = mappings(game, definition)
-    eligible = [(quest, bonus) for quest, bonus in tiers if quest["exploration_level"] <= level]
-    quest, bonus = eligible[-1] if eligible else tiers[0]
-    if identifier not in appearing_quests(game, bonus):
+    # A bonus quest shares its stage and rewards with the quest of the same tier.
+    bonus = next((bonus for quest, bonus in mappings(game, definition) if quest["m_encounter_quest_id"] == identifier), None)
+    if bonus is None or identifier not in appearing_quests(game, bonus):
         return
     entry["bonus_progress"] -= needed
     entry["pending_bonus"] = {"quest_id": bonus["m_encounter_quest_id"], "party_no": encounter["encount_party_no"],

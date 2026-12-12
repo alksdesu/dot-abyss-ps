@@ -1,6 +1,7 @@
 import copy
 
 from dotabyss_ps.gameplay_battle_notifications import NOTIFICATION_FIELDS, battle_notifications
+from dotabyss_ps.gameplay_encounter_campaign import BONUS_ENCOUNTER
 from dotabyss_ps.newgame import RECORD_NAMES
 from test_economy_features import update
 from test_gameplay import call, gameplay_master, setup_gameplay
@@ -27,6 +28,16 @@ def test_player_experience_is_reported_with_both_totals_only_when_it_grows():
     assert battle_notifications(after, before) is None
     before["t_statuses"]["up"] = []
     assert battle_notifications(before, after) is None
+
+
+def test_a_bonus_encounter_is_announced_when_it_appears():
+    before = {name: {"up": [], "down": []} for name in RECORD_NAMES}
+    before["t_idle_exploration_encounters"]["up"] = [{"id": 1, "encount_type": BONUS_ENCOUNTER, "m_encounter_quest_id": 201}]
+    after = copy.deepcopy(before)
+    after["t_idle_exploration_encounters"]["up"] += [{"id": 2, "encount_type": 10, "m_encounter_quest_id": 102},
+                                                     {"id": 3, "encount_type": BONUS_ENCOUNTER, "m_encounter_quest_id": 202}]
+    assert battle_notifications(before, after) == {"bonus_encounter_quest_appear": [{"m_encounter_quest_id": 202}]}
+    assert battle_notifications(after, after) is None
 
 
 def test_skipped_battles_report_the_experience_they_granted_and_no_empty_kind(setup_gameplay):
