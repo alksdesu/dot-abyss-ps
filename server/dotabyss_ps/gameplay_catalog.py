@@ -86,10 +86,12 @@ def number(value, minimum=1, maximum=2 ** 63 - 1):
     return value
 
 
-def identifiers(value, maximum=1000):
+def identifiers(value, maximum=1000, *, repeats=False):
     if not isinstance(value, list) or len(value) > maximum:
         raise GameplayError("Invalid identifier list", 400, 4007)
     values = [number(item) for item in value]
+    if repeats:
+        return list(dict.fromkeys(values))
     if len(values) != len(set(values)):
         raise GameplayError("Duplicate identifiers", 400, 4007)
     return values

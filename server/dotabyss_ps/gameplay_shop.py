@@ -314,10 +314,15 @@ def subscription_verify(game, body):
     return {"received_items": purchase(game, payment["id"])["received_items"]}
 
 
+def read_ids(value):
+    # The client queues the ids to mark in a list and can queue one twice before it sends them.
+    return identifiers(value, 1000, repeats=True)
+
+
 def read_common(game, body):
     data = shop_data(game)
     for field, table, state_field in (("m_payment_lineup_ids", "m_payment_lineups", "read_common"), ("m_payment_subscription_ids", "m_payment_subscriptions", "read_subscriptions")):
-        selected = identifiers(body[field], 1000)
+        selected = read_ids(body[field])
         for identifier in selected:
             game.catalog.get(table, identifier)
         data[state_field] = sorted(set(data[state_field]) | set(selected))
@@ -325,7 +330,7 @@ def read_common(game, body):
 
 
 def read_recommend(game, body):
-    selected = identifiers(body["m_payment_recommend_ids"], 1000)
+    selected = read_ids(body["m_payment_recommend_ids"])
     if set(selected) - {r["id"] for r in recommendations(game)}:
         raise GameplayError("Recommended product is not available")
     data = shop_data(game)

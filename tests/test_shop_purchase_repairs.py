@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 import pytest
 
 from dotabyss_ps.gameplay import Gameplay
-from dotabyss_ps.gameplay_catalog import GameplayCatalog, GameplayError, JST, available, parse_timestamp
+from dotabyss_ps.gameplay_catalog import GameplayCatalog, GameplayError, JST, available, identifiers, parse_timestamp
 from dotabyss_ps.gameplay_login import collect_bonuses, subscription_rewards
 from dotabyss_ps.gameplay_records import find, rows
 from dotabyss_ps.gameplay_rules import load_rules
@@ -231,3 +231,30 @@ def test_step_progress_is_reported_only_for_steps_already_bought(setup_gameplay)
     identifier, steps = next(iter(lineups.items()))
     shop_data(game)["steps"].update({str(identifier): steps[0]["step"], str(max(lineups) + 1): steps[-1]["step"]})
     assert reported_steps(game) == {}
+
+
+def test_read_requests_take_an_id_queued_twice_as_one(setup_gameplay, monkeypatch):
+    c = setup_gameplay
+    monkeypatch.setattr("dotabyss_ps.gameplay_recommendations.eligible", lambda *_: True)
+    offered = call(c, "api/payment/lineup")["categories"]
+    lineup, subscription = offered["commons"][0]["m_payment_lineup_id"], offered["subscriptions"][0]["m_payment_subscription_id"]
+    offer = offered["recommends"][0]["m_payment_recommend_id"]
+    call(c, "api/payment/read/common", {"m_payment_lineup_ids": [lineup, lineup], "m_payment_subscription_ids": [subscription, subscription]})
+    call(c, "api/payment/read/recommend", {"m_payment_recommend_ids": [offer, offer]})
+    data = shop_data(local_game(c))
+    assert (data["read_common"], data["read_subscriptions"], data["read_recommends"]) == ([lineup], [subscription], [offer])
+    seen = call(c, "api/payment/lineup")["categories"]
+    assert [row["is_new"] for row in (seen["commons"][0], seen["subscriptions"][0], seen["recommends"][0])] == [0, 0, 0]
+    before = snapshot(c)
+    unknown = max(row["id"] for row in local_game(c).catalog.rows("m_payment_lineups")) + 1
+    call(c, "api/payment/read/common", {"m_payment_lineup_ids": [unknown, unknown], "m_payment_subscription_ids": []}, expected=400)
+    assert snapshot(c) == before
+
+
+def test_identifier_lists_refuse_a_repeated_id_unless_repeats_are_expected():
+    assert identifiers([3, 1, 3, 2, 1], repeats=True) == [3, 1, 2]
+    with pytest.raises(GameplayError, match="Duplicate identifiers"):
+        identifiers([3, 1, 3])
+    for value in ([1, "1"], [True], [0], "12", [1] * 1001):
+        with pytest.raises(GameplayError):
+            identifiers(value, repeats=True)
