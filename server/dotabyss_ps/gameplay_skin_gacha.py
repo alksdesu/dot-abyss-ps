@@ -5,29 +5,36 @@ import secrets
 from .gameplay_catalog import GameplayError, available, number
 from .gameplay_delivery import deliver_for_display
 from .gameplay_economy import consume
-from .gameplay_receipts import feature_data
+from .gameplay_gacha import gacha_state
 from .gameplay_records import rows
 from .gameplay_routes import route
 from .gameplay_wallet import timestamp
+
+
+def stocked(game, identifier):
+    return sorted((row for row in game.catalog.rows("m_skin_gacha_contents") if row["m_skin_gacha_id"] == identifier), key=lambda row: row["id"])
+
+
+def validate_drawn(contents, drawn):
+    known = {str(row["id"]): row for row in contents}
+    if not isinstance(drawn, dict) or set(drawn) - set(known):
+        raise GameplayError("Stored skin gacha inventory does not match its master")
+    for key, count in drawn.items():
+        number(count, 1, known[key]["slot_count"])
 
 
 def skin_gacha(game, identifier):
     definition = game.catalog.get("m_skin_gachas", number(identifier))
     if not available(definition, game.now, "begin_at", "end_at"):
         raise GameplayError("Skin gacha is outside its available period")
-    contents = sorted((row for row in game.catalog.rows("m_skin_gacha_contents") if row["m_skin_gacha_id"] == definition["id"]),
-                      key=lambda row: row["id"])
+    contents = stocked(game, definition["id"])
     costs = {row["draw_no"]: row["ticket_amount"] for row in game.catalog.rows("m_skin_gacha_costs")
              if row["m_skin_gacha_id"] == definition["id"]}
     slots = sum(row["slot_count"] for row in contents)
     if not contents or set(costs) != set(range(1, slots + 1)):
         raise GameplayError("Skin gacha settings are incomplete", 503, 5036)
-    drawn = feature_data(game, "gacha").setdefault("skin", {}).setdefault(str(definition["id"]), {})
-    known = {str(row["id"]): row for row in contents}
-    if not isinstance(drawn, dict) or set(drawn) - set(known):
-        raise GameplayError("Stored skin gacha inventory does not match its master")
-    for key, count in drawn.items():
-        number(count, 1, known[key]["slot_count"])
+    drawn = gacha_state(game).setdefault("skin", {}).setdefault(str(definition["id"]), {})
+    validate_drawn(contents, drawn)
     return definition, contents, costs, drawn
 
 

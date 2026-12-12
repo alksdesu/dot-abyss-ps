@@ -219,6 +219,7 @@ def economy_states(game, features):
     from .gameplay_idle import progress as idle
     from .gameplay_presents import presents
     from .gameplay_shop import shop_data
+    from .gameplay_skin_gacha import stocked, validate_drawn
 
     if "presents" in features:
         presents(game)
@@ -245,6 +246,8 @@ def economy_states(game, features):
         for key, days in data.get("exec_rights", {}).items():
             game.catalog.get("m_gachas", key_id(key))
             number(days, 0, 2 ** 31 - 1)
+        for key, drawn in mapping(data.get("skin", {})).items():
+            validate_drawn(stocked(game, game.catalog.get("m_skin_gachas", key_id(key))["id"]), drawn)
         if "tutorial" in data:
             entry = shape(data["tutorial"], ("confirmed", "pending", "result"))
             flag(entry["confirmed"])

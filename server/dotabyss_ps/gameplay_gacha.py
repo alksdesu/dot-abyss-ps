@@ -19,7 +19,7 @@ def gacha_state(game):
     data = feature_data(game, "gacha")
     if not data:
         data.update(periods={}, wishes={}, pity={})
-    if not {"periods", "wishes", "pity"} <= set(data) or set(data) - {"periods", "wishes", "pity", "tutorial", "expiry_receipts", "exec_rights"} or any(not isinstance(v, dict) for v in data.values()):
+    if not {"periods", "wishes", "pity"} <= set(data) or set(data) - {"periods", "wishes", "pity", "tutorial", "expiry_receipts", "exec_rights", "skin"} or any(not isinstance(v, dict) for v in data.values()):
         raise GameplayError("Stored gacha state is invalid")
     return data
 

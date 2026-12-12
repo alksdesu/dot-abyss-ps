@@ -53,6 +53,20 @@ def test_import_rejects_malformed_feature_interiors_without_mutation(game):
         assert (candidate.state, candidate.progress) == before
 
 
+def test_import_checks_the_skin_gacha_inventory_against_its_master(game):
+    content = game.catalog.rows("m_skin_gacha_contents")[0]
+    gacha = game.progress["features"].setdefault("gacha", {"version": 1, "data": {"periods": {}, "wishes": {}, "pity": {}}})["data"]
+    gacha["skin"] = {str(content["m_skin_gacha_id"]): {str(content["id"]): content["slot_count"]}}
+    before = copy.deepcopy(game.progress)
+    validate_import(game)
+    assert game.progress == before
+    for broken in ({str(content["m_skin_gacha_id"]): {str(content["id"]): content["slot_count"] + 1}},
+                   {str(content["m_skin_gacha_id"]): {"0": 1}}, {"0": {}}, {str(content["m_skin_gacha_id"]): []}):
+        gacha["skin"] = broken
+        with pytest.raises(GameplayError):
+            validate_import(game)
+
+
 def test_import_checks_rewards_and_subscription_receipts(game):
     game.progress["features"]["login"] = {"version": 1, "data": {
         "bonuses": {}, "subscription_days": {"1:1:1": ["reset05:2026-10-30"]}, "friend_day": "reset05:2026-10-30", "history": []}}

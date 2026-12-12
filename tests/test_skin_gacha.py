@@ -5,6 +5,7 @@ import pytest
 from dotabyss_ps.gameplay import Gameplay
 from dotabyss_ps.gameplay_catalog import GameplayCatalog, GameplayError, parse_timestamp
 from dotabyss_ps.gameplay_delivery import deliver
+from dotabyss_ps.gameplay_gacha import gacha_state, settle_exec_rights
 from dotabyss_ps.gameplay_records import find
 from dotabyss_ps.gameplay_rules import load_rules
 from dotabyss_ps.gameplay_skin_gacha import execute, held_tickets, rates, status, ticket_shop
@@ -106,6 +107,17 @@ def test_ticket_shop_reports_the_shortage_for_the_remaining_draws(skin_game):
     bound = [row["m_payment_lineup_id"] for row in game.catalog.rows("m_skin_gacha_ticket_lineups") if row["m_skin_gacha_id"] == definition["id"]]
     assert [row["m_payment_lineup_id"] for row in result["lineups"]] == bound
     assert all(set(row) == field_names("Project.Api.SkinGachaTicketShopLineupEntity") and row["payment_count"] == 0 for row in result["lineups"])
+
+
+def test_the_inventory_is_part_of_the_gacha_state_every_home_visit_checks(skin_game):
+    game, definition = skin_game
+    status(game, {"m_skin_gacha_id": definition["id"]})
+    assert {"periods", "wishes", "pity", "skin"} <= set(gacha_state(game))
+    settle_exec_rights(game)
+    tickets(game, definition, masters(game, definition)[1][1])
+    drawn = execute(game, {"m_skin_gacha_id": definition["id"]})["m_skin_gacha_content_id"]
+    assert gacha_state(game)["skin"] == {str(definition["id"]): {str(drawn): 1}}
+    settle_exec_rights(game)
 
 
 def test_closed_gacha_is_rejected(skin_game):
