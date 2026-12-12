@@ -116,5 +116,5 @@ def test_mode_notifications_follow_actual_transitions_only():
     assert result["disaster_level_up"] == [{"before_disaster_level": 1, "after_disaster_level": 2}]
     assert result["disaster_boss_unlock"] == [{"m_disaster_boss_id": 3}]
     assert result["coaching_quest_open"] == [{"m_coaching_quest_id": 12}]
-    assert result["player_exp_up"] == []
+    assert set(result) == {"disaster_level_up", "disaster_boss_unlock", "coaching_quest_open"}
     assert battle_notifications(copy.deepcopy(records), records) is None

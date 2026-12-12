@@ -11,8 +11,19 @@ recollection_quest_open tryout_quest_open
 """.split()
 
 
+def occurred(messages):
+    # The client reads the first entry of player_exp_up whenever the list is present.
+    kept = {field: entries for field, entries in (messages or {}).items() if entries}
+    return kept or None
+
+
 def battle_notifications(before, after, catalog=None):
     messages = {field: [] for field in NOTIFICATION_FIELDS}
+    old_player = before["t_statuses"]["up"]
+    new_player = after["t_statuses"]["up"]
+    if old_player and new_player and new_player[0]["player_exp"] > old_player[0]["player_exp"]:
+        messages["player_exp_up"].append({"before_player_exp": old_player[0]["player_exp"],
+                                          "after_player_exp": new_player[0]["player_exp"]})
     old_novels = {row["m_novel_character_id"] for row in before["t_novel_characters"]["up"] if row["status"] == 1}
     messages["novel_character_release"] = [{"m_novel_character_id": row["m_novel_character_id"]}
                                            for row in after["t_novel_characters"]["up"]
@@ -41,4 +52,4 @@ def battle_notifications(before, after, catalog=None):
         old = {row[field]: row["status"] for row in before[f"t_{kind}_quests"]["up"]}
         messages[f"{kind}_quest_open"] = [{field: row[field]} for row in after[f"t_{kind}_quests"]["up"]
                                          if row["status"] > 0 and old.get(row[field], 0) == 0]
-    return messages if any(messages.values()) else None
+    return occurred(messages)

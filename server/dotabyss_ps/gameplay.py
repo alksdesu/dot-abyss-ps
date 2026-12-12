@@ -47,7 +47,7 @@ from .gameplay_quest_state import ensure_nether_state
 from .gameplay_repairs import repair_ability_responses
 from .gameplay_wallet import expire_paid_lots
 from .gameplay_battle_session import BATTLE_ROUTES, replay_response as replay_battle_response
-from .gameplay_battle_notifications import battle_notifications
+from .gameplay_battle_notifications import battle_notifications, occurred
 from .gameplay_main_repeat import REPEAT_ROUTES
 from .gameplay_training import TRAINING_ROUTES, prepare_training
 from .gameplay_union import UNION_ROUTES, prepare_union
@@ -248,7 +248,8 @@ class Gameplay:
 
     def client_response(self, response):
         records = project_special_records(self, response.get("records", {}))
-        return {**response, "records": records}
+        # A replayed receipt can hold notification lists that were stored empty.
+        return {**response, "records": records, "notifies": occurred(response.get("notifies"))}
 
     def execute(self, route, method, body, operation_id=""):
         extra = match_route(route, EXTRA_ROUTES)
