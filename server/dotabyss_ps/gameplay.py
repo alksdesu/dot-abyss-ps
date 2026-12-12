@@ -61,6 +61,7 @@ from .gameplay_events import EVENT_ROUTES
 from .gameplay_event_quests import EVENT_QUEST_ROUTES
 from .gameplay_event_board import EVENT_BOARD_ROUTES
 from .gameplay_event_box import EVENT_BOX_ROUTES
+from .gameplay_skin_gacha import SKIN_GACHA_ROUTES
 from .gameplay_event_bonus import EVENT_BONUS_ROUTES
 from .gameplay_event_effects import EVENT_EFFECT_ROUTES
 from .gameplay_event_miner import MINER_ROUTES
@@ -72,7 +73,7 @@ from .gameplay_tutorial import apply_tutorial_policy, complete_feature_tutorial,
 from .gameplay_comeback import reconcile_comeback
 from .gameplay_access import reconcile_feature_rewards
 
-EXTRA_ROUTES = {**PROFILE_ROUTES, **CHARACTER_ROUTES, **EQUIPMENT_ROUTES, **PRESENT_ROUTES, **GACHA_ROUTES,
+EXTRA_ROUTES = {**PROFILE_ROUTES, **CHARACTER_ROUTES, **EQUIPMENT_ROUTES, **PRESENT_ROUTES, **GACHA_ROUTES, **SKIN_GACHA_ROUTES,
                 **EXCHANGE_ROUTES, **ITEM_ROUTES, **RESEARCH_ROUTES, **LIBRARY_ROUTES, **PARTY_ROUTES, **PARTY_EDIT_ROUTES,
                 **IDLE_ROUTES, **TAVERN_ROUTES, **PLAN_ROUTES, **SYNCHRO_ROUTES, **PASS_ROUTES, **TUTORIAL_GACHA_ROUTES,
                 **FRIEND_ROUTES, **SHOP_ROUTES, **LOGIN_ROUTES, **HOME_ROUTES, **STAMINA_ROUTES, **BATTLE_ROUTES, **REPEAT_ROUTES,

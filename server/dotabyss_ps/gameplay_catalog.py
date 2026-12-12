@@ -41,6 +41,7 @@ GAMEPLAY_TABLES = {
     "m_mileage_reward_groups", "m_mileage_rewards",
     "m_payments", "m_payment_categories", "m_payment_lineups", "m_payment_recommends", "m_payment_subscriptions", "m_payment_subscription_effects",
     "m_payment_lineup_steps", "m_payment_packs", "m_payment_dmm_products", "m_payment_gachas",
+    "m_skin_gachas", "m_skin_gacha_contents", "m_skin_gacha_costs", "m_skin_gacha_ticket_lineups",
     "m_vip_ranks", "m_vip_rank_bonuses", "m_vip_exchanges", "m_vip_exchange_contents",
     "m_login_bonuses", "m_login_bonus_sheets", "m_login_bonus_items", "m_limited_items", "m_event_currencies",
     "m_home_visitor_lotteries", "m_home_visitor_daily_greetings", *SERVER_TABLES,
