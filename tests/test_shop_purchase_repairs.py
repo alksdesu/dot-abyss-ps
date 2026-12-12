@@ -5,11 +5,12 @@ from datetime import datetime, timedelta
 import pytest
 
 from dotabyss_ps.gameplay import Gameplay
-from dotabyss_ps.gameplay_catalog import GameplayCatalog, GameplayError, JST, available
+from dotabyss_ps.gameplay_catalog import GameplayCatalog, GameplayError, JST, available, parse_timestamp
 from dotabyss_ps.gameplay_login import collect_bonuses, subscription_rewards
 from dotabyss_ps.gameplay_records import find, rows
-from dotabyss_ps.gameplay_shop import count_entry, ensure_vip_weekly_counters, listing, purchase, shop_data
-from dotabyss_ps.newgame import validate_saved_state
+from dotabyss_ps.gameplay_rules import load_rules
+from dotabyss_ps.gameplay_shop import count_entry, ensure_vip_weekly_counters, listing, purchase, shop_data, validate_purchase
+from dotabyss_ps.newgame import build_initial_state, validate_saved_state
 from test_gameplay import NOW, call, gameplay_master, setup_gameplay, snapshot
 from test_permanent_features import records, seed
 
@@ -177,3 +178,18 @@ def test_legacy_purchase_after_midnight_is_not_granted_again_at_new_reset(setup_
     assert count_entry(game, {"id": 1}, 3)["count"] == 1
     game.now += timedelta(days=7)
     assert count_entry(game, {"id": 1}, 3)["count"] == 0
+
+
+def test_premium_pass_access_is_sold_while_its_pass_runs(gameplay_master):
+    schema, tables = gameplay_master
+    catalog = GameplayCatalog(tables, schema)
+    state = build_initial_state(tables, schema, 7, "Pass sale", "2026-10-31 00:00:00", start_tutorial=False)
+    for season in catalog.rows("m_mission_passes"):
+        payment = next(row for row in catalog.rows("m_payments")
+                       if row["payment_type"] == 1 and row["master_id"] == season["premium_m_payment_lineup_id"])
+        game = Gameplay(state, {}, catalog, 7, parse_timestamp(season["start_at"]) + timedelta(days=1), load_rules())
+        game.prepare()
+        assert validate_purchase(game, payment["id"])[0]["id"] == payment["id"]
+        game.now = parse_timestamp(season["end_at"]) + timedelta(seconds=1)
+        with pytest.raises(GameplayError):
+            validate_purchase(game, payment["id"])

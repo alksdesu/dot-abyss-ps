@@ -137,6 +137,12 @@ def payment_lineup(game, payment):
     return game.catalog.get("m_payment_lineups", identifier)
 
 
+def sale_period(game, definition):
+    # Premium access is sold for as long as its pass runs; the product's own dates are not kept in step.
+    owner = next((row for row in game.catalog.rows("m_mission_passes") if row["premium_m_payment_lineup_id"] == definition["id"]), None)
+    return owner or definition
+
+
 def validate_purchase(game, identifier):
     payment = game.catalog.get("m_payments", number(identifier))
     product = platform_product(game, payment, required=True)
@@ -145,7 +151,7 @@ def validate_purchase(game, identifier):
         definition = payment_lineup(game, payment)
         if not lineup_allowed(game, definition["id"]):
             raise GameplayError("Shop product requires an active comeback entitlement")
-        if not available(definition, game.now):
+        if not available(sale_period(game, definition), game.now):
             raise GameplayError("Shop product is not active")
         current = lineup_payment(game, definition)
         if current is None or current["id"] != payment["id"]:
