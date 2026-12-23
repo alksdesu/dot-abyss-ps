@@ -105,5 +105,10 @@
   "安寧の天啓を唱える。 \n\n安寧の天啓：敵全体の被ダメージが【50%】減少 / <mark=#ffffffff>与回復量が【100%】減少</mark>": "詠唱安寧的天啟。 \n\n安寧的天啟：敵方全體受到的傷害減少【50%】 / <mark=#ffffffff>造成的恢復量減少【100%】</mark>",
   "会心の天啓を唱える。 \n\n会心の天啓：敵全体の会心率が【30%】上昇 / <mark=#ffffffff>味方全体が受ける非会心ダメージが無効</mark>": "詠唱會心天啟。 \n\n會心天啟：敵方全體的暴擊率上升【30%】 / <mark=#ffffffff>我方全體受到的非暴擊傷害無效</mark>",
   "敵キャラクター全体の福音Lvが2上昇（最大5） / 【1HIT / 合計{[DAMAGE.DAMAGE_PERCENT]}】ダメージ": "敵方角色全體的福音Lv上升2（最大5） / 造成【1HIT / 合計{[DAMAGE.DAMAGE_PERCENT]}】傷害",
-  "最も福音Lvが低い敵1体を中心とした範囲内の敵全体に【5HIT / 合計{[PRJCTL.LAND.DAMAGE.DAMAGE_PERCENT]}】ダメージ / 対象の福音Lvが3上昇（最大5）": "以福音Lv最低的1個敵方單位為中心的範圍內所有敵方造成【5HIT / 合計{[PRJCTL.LAND.DAMAGE.DAMAGE_PERCENT]}】傷害 / 目標的福音Lv上升3（最大5）"
+  "最も福音Lvが低い敵1体を中心とした範囲内の敵全体に【5HIT / 合計{[PRJCTL.LAND.DAMAGE.DAMAGE_PERCENT]}】ダメージ / 対象の福音Lvが3上昇（最大5）": "以福音Lv最低的1個敵方單位為中心的範圍內所有敵方造成【5HIT / 合計{[PRJCTL.LAND.DAMAGE.DAMAGE_PERCENT]}】傷害 / 目標的福音Lv上升3（最大5）",
+  "フレームガイザー": "烈焰蓋澤",
+  "ランダムな敵キャラクター1体を中心とした範囲内にいる敵全体に【1HIT / 合計{[PRJCTL.LAND.DAMAGE.DAMAGE_PERCENT]}】ダメージ / 獄炎【{[PRJCTL.LAND.ABNORMAL.HELLBURNT.STACK_INCREASE]}スタック / 成功率:{[PRJCTL.LAND.ABNORMAL.HELLBURNT.APPLY_PROBABILITY]}】を付与": "對以隨機1名敵方角色為中心的範圍內全體敵人造成【1HIT / 合計{[PRJCTL.LAND.DAMAGE.DAMAGE_PERCENT]}】傷害 / 附加獄炎【{[PRJCTL.LAND.ABNORMAL.HELLBURNT.STACK_INCREASE]}層 / 成功率:{[PRJCTL.LAND.ABNORMAL.HELLBURNT.APPLY_PROBABILITY]}】",
+  "前方範囲内の敵全体に【1HIT / 合計{[DAMAGE.DAMAGE_PERCENT]}】ダメージ / 獄炎【{[ABNORMAL.HELLBURNT.STACK_INCREASE]}スタック / 成功率:{{[ABNORMAL.HELLBURNT.APPLY_PROBABILITY]}】を付与 / ノックバック（小）": "對前方範圍內全體敵人造成【1HIT / 合計{[DAMAGE.DAMAGE_PERCENT]}】傷害 / 附加獄炎【{[ABNORMAL.HELLBURNT.STACK_INCREASE]}層 / 成功率:{{[ABNORMAL.HELLBURNT.APPLY_PROBABILITY]}】 / 擊退（小）",
+  "防御力が最も高い敵キャラクター2体に【1HIT / 合計{[PRJCTL.LAND.DAMAGE.DAMAGE_PERCENT]}】ダメージ": "對防禦力最高的2名敵方角色造成【1HIT / 合計{[PRJCTL.LAND.DAMAGE.DAMAGE_PERCENT]}】傷害",
+  "敵全体に【10HIT / 合計最大HP{[DAMAGE.HP_RATIO_PERCENT]}】ダメージ / 【1HIT / 合計{[DAMAGE.DAMAGE_PERCENT]}】ダメージ /  獄炎【{[ABNORMAL.HELLBURNT.STACK_INCREASE]}スタック / 成功率:{{[ABNORMAL.HELLBURNT.APPLY_PROBABILITY]}】 / ノックバック（中）": "對全體敵人造成【10HIT / 合計最大HP{[DAMAGE.HP_RATIO_PERCENT]}】傷害 / 造成【1HIT / 合計{[DAMAGE.DAMAGE_PERCENT]}】傷害 /  附加獄炎【{[ABNORMAL.HELLBURNT.STACK_INCREASE]}層 / 成功率:{{[ABNORMAL.HELLBURNT.APPLY_PROBABILITY]}】 / 擊退（中）"
 }
