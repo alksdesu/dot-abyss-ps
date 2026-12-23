@@ -10,13 +10,14 @@ from dotabyss_ps.gameplay import Gameplay
 from dotabyss_ps.gameplay_battle_session import battle_state
 from dotabyss_ps.gameplay_catalog import GameplayError
 from dotabyss_ps.gameplay_missions import Missions
+from dotabyss_ps.gameplay_nether_bags import EQUIPMENT_BAG, open_bags, weapon_pools
 from dotabyss_ps.gameplay_nether_codes import add_code, category_levels, code_rows, level_limits, offer_codes, owned_levels
 from dotabyss_ps.gameplay_nether_configuration import select_nether
 from dotabyss_ps.gameplay_nether_events import apply_event_effect, erosion
 from dotabyss_ps.gameplay_nether_map import FloorContents, generate_map
 from dotabyss_ps.gameplay_nether_mileage import passed_milestones
 from dotabyss_ps.gameplay_nether_state import add_item, ensure, held_items, meets, point_view, run, shared_state, state
-from dotabyss_ps.gameplay_records import find, put
+from dotabyss_ps.gameplay_records import find, put, rows
 from test_battle_rewards import reward_game, reward_master
 from test_nether_campaign import coordinates, execute
 from test_nether_growth import game_with_party
@@ -390,3 +391,72 @@ def test_the_console_edits_the_chosen_nether(game):
     assert ensure(second)["nether_gold"] == 4321 and ensure(second)["max_erosion_point"] == 130
     assert ensure(first)["nether_gold"] != 4321 and set(run(first)["hp"].values()) == {1000}
     assert point_view(second)["mileage_point"] == 500 and point_view(first)["mileage_point"] == 0
+
+
+def bag(game, **wanted):
+    return next(row for row in game.catalog.rows("m_items") if row["type"] == EQUIPMENT_BAG
+                and all(row[key] == value for key, value in wanted.items() if key != "text") and wanted.get("text", "") in row["name"])
+
+
+def reward(item, amount=1):
+    return {"content_type": 30, "content_id": item["id"], "amount": amount}
+
+
+def test_every_bag_opens_into_the_weapon_it_names(game):
+    bags = [row for row in game.catalog.rows("m_items") if row["type"] == EQUIPMENT_BAG]
+    assert len(bags) > 100
+    for item in bags:
+        opened = open_bags(game, [reward(item, 2)])
+        assert [row["amount"] for row in opened] == [1, 1]
+        for row in opened:
+            weapon = game.catalog.get("m_weapons", row["content_id"])
+            if item["id"] == 190049:
+                assert (weapon["rank"], weapon["rarity"]) == (6, 4)
+                continue
+            assert (weapon["weapon_type"], weapon["rarity"]) == (item["value"], item["rarity"])
+            written = [rank for rank in range(1, 8) if f"ランク{rank}" in item["name"]]
+            assert weapon["rank"] in (written or (5, 6))
+
+
+@pytest.mark.parametrize("chance, ranks", [(0, {5}), (1000, {6})])
+def test_the_rank_six_chance_decides_unmarked_bags(game, chance, ranks):
+    game.rules["nether_bag_rank_6_per_mille"] = chance
+    item = bag(game, text="ナゾの袋(片手剣)", rarity=3)
+    opened = open_bags(game, [reward(item, 40)])
+    assert {game.catalog.get("m_weapons", row["content_id"])["rank"] for row in opened} == ranks
+
+
+def test_a_bag_without_a_rank_six_weapon_falls_back_to_rank_five(game):
+    game.rules["nether_bag_rank_6_per_mille"] = 1000
+    item = bag(game, text="ナゾの袋(", rarity=4, value=1080)
+    assert set(weapon_pools(game, item, set())[0]) == {5}
+    assert game.catalog.get("m_weapons", open_bags(game, [reward(item)])[0]["content_id"])["rank"] == 5
+
+
+def test_returning_opens_carried_and_stored_bags(game):
+    view = depart(game)
+    carried, stored = bag(game, text="ナゾの袋(片手剣)", rarity=3), bag(game, text="ナゾの袋ランク4(", rarity=2)
+    add_item(view, carried["id"], 2)
+    add_item(view, 200003, 4)
+    put(game.state, "t_items", {"m_item_id": stored["id"]}, {"amount": 1})
+    ensure(view)["status"] = 8
+    before = {row["id"] for row in rows(game.state, "t_weapons")}
+    result = execute(game, "nether/result", {**SECOND, "use_item_flag": 0})
+    created = {row["id"]: row["m_weapon_id"] for row in rows(game.state, "t_weapons") if row["id"] not in before}
+    shown = [row for row in result["result_rewards"] if row["content_type"] == 70]
+    assert {row["additional_info"]["t_weapon_id"]: row["content_id"] for row in shown} == created and len(created) == 3
+    items = [row for row in result["result_rewards"] if row["content_type"] == 30]
+    assert [row["additional_info"] for row in items] == [{"t_weapon_id": 200003}]
+    for item in (carried, stored):
+        kept = find(game.state, "t_items", m_item_id=item["id"])
+        assert kept is None or kept["amount"] == 0
+    assert execute(game, "nether/result", {**SECOND, "use_item_flag": 0})["result_rewards"] == result["result_rewards"]
+
+
+def test_mileage_boxes_arrive_as_weapons(game):
+    view = select_nether(game, 2)
+    state(view)["mileage_point"] = 20000
+    response = execute(game, "nether/convert-mileage", {"m_nether_id": 2, "current_mileage": 0})
+    weapons = [row for row in response["granted_contents"] if row["content_type"] == 70]
+    assert len(weapons) == 1 and game.catalog.get("m_weapons", weapons[0]["content_id"])["rank"] == 6
+    assert find(game.state, "t_items", m_item_id=190049) is None

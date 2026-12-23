@@ -5,12 +5,13 @@ import copy
 from .gameplay_access import require_feature
 from .gameplay_battle_session import battle_state
 from .gameplay_catalog import GameplayError, number
-from .gameplay_delivery import deliver
+from .gameplay_delivery import deliver_for_display
 from .gameplay_economy import consume
 from .gameplay_records import find, put
 from .gameplay_routes import route
 from .gameplay_stamina import settle_stamina
 from .gameplay_statistics import record as statistic
+from .gameplay_nether_bags import open_bags, take_stored_bags
 from .gameplay_nether_battle import clear_battle, close_battle, depth_material, holds_battle, start_battle
 from .gameplay_nether_codes import active_effects, code_rows, fix_code, offer_codes, reload_code
 from .gameplay_nether_configuration import capture_configuration, frozen_nether, requested_nether
@@ -257,6 +258,12 @@ def settle_code_points(game):
     return {**points, "Mileage": 0}
 
 
+def result_reward(reward):
+    # The client reads a null additional_info as zero ids and then shows content 0, so plain items carry their own id there.
+    info = reward["additional_info"] or {"t_weapon_id": reward["content_id"]}
+    return {**{key: reward[key] for key in ("content_type", "content_id", "amount")}, "additional_info": info}
+
+
 @requested_nether
 def result(game, body):
     current = record(game, body["m_nether_id"], body["m_nether_map_id"])
@@ -285,7 +292,7 @@ def result(game, body):
         statistic(game.progress, game.now, 120002, score)
     if not lost:
         record_return(game, expedition)
-    received, mailed = deliver(game, rewards)
+    displayed = deliver_for_display(game, open_bags(game, take_stored_bags(game) + rewards))
     clear_items(game)
     statistic(game.progress, game.now, 210001)
     statistic(game.progress, game.now, 210001, 1, current["m_nether_id"])
@@ -294,7 +301,7 @@ def result(game, body):
     levels = [row for row in game.catalog.rows("m_nether_result_reward_levels") if row["m_nether_id"] == current["m_nether_id"] and row["total_score"] <= score]
     response = {"result_score": score, "result_boost_score": expedition["bonus_score"], "result_score_bonus": 1,
                 "result_rank": max((row["score_level"] for row in levels), default=0),
-                "result_rewards": [{**reward, "additional_info": None} for reward in received + mailed],
+                "result_rewards": [result_reward(reward) for reward in displayed],
                 "t_nether_point": point_view(game), "nether_code_points": code_points}
     data["last_result"] = copy.deepcopy(response)
     return response

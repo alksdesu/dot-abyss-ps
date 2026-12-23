@@ -3,6 +3,7 @@ from __future__ import annotations
 from .gameplay_access import require_feature
 from .gameplay_catalog import GameplayError, number
 from .gameplay_delivery import deliver_for_display
+from .gameplay_nether_bags import open_bags
 from .gameplay_nether_configuration import requested_nether
 from .gameplay_nether_state import milestones, point_view, state, unlock_feature
 from .gameplay_library import read_receipts, sync_novels
@@ -36,7 +37,7 @@ def convert_mileage(game, body):
     contents = [{"content_type": row["content_type"], "content_id": row["content_id"], "amount": number(row["amount"] * times, 1, 2 ** 31 - 1)}
                 for row, times in passed if row["content_type"]]
     return {"before_t_nether_point": before, "after_t_nether_point": point_view(game),
-            "granted_contents": deliver_for_display(game, contents), "received_reward_ids": [row["id"] for row, _ in passed],
+            "granted_contents": deliver_for_display(game, open_bags(game, contents)), "received_reward_ids": [row["id"] for row, _ in passed],
             "granted_mileage_point_by_convert": 0}
 
 

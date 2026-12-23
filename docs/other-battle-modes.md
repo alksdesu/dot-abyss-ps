@@ -48,6 +48,7 @@
 | `nether_score_multiplier_per_extra_ticket` | 1 | 每张额外门票增加的本段积分倍率（`0` 为关闭） |
 | `nether_points_per_code` | 1 | 深渊每个代码结算的研究点数 |
 | `nether_mileage_per_code_level` | 25 | 深渊-禁踏领域-每个代码等级结算的里程 |
+| `nether_bag_rank_6_per_mille` | 200 | 没有写明阶级的「ナゾの袋」开出 6 阶武器的概率（千分比），其余为 5 阶 |
 | `nether_random_drop_probability_per_mille` | 300 | 深渊素材掉落概率（千分比） |
 | `encounter_daily_supply` | 3 | 每日遭遇战挑战补给次数 |
 | `encounter_daily_recoveries` | 3 | 每日遭遇补给可购买次数 |

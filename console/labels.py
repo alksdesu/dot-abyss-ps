@@ -27,6 +27,7 @@ RULE_LABELS = {
     "nether_score_multiplier_per_extra_ticket": "深渊额外票券得分系数",
     "nether_points_per_code": "深渊每个代码点数",
     "nether_mileage_per_code_level": "禁踏领域每个代码等级的里程",
+    "nether_bag_rank_6_per_mille": "未写明阶级的ナゾの袋开出 6 阶武器的概率（千分比）",
     "nether_random_drop_probability_per_mille": "深渊随机掉落概率（千分比）",
     "encounter_daily_supply": "遭遇战每日次数补给",
     "encounter_daily_recoveries": "遭遇战每日可恢复次数",

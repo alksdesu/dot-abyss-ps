@@ -92,7 +92,7 @@ def test_failed_result_does_not_increment_completion_count(setup_gameplay, monke
 
     stable = snapshot(context)
     with monkeypatch.context() as patch:
-        patch.setattr("dotabyss_ps.gameplay_nether.deliver", failed_delivery)
+        patch.setattr("dotabyss_ps.gameplay_nether.deliver_for_display", failed_delivery)
         call(context, "api/nether/result", RESULT, expected=409)
     assert snapshot(context) == stable
     assert counter(context) == 0
