@@ -17,7 +17,18 @@
 - 深渊可以在编队页直接使用跳层票出发，此前返回错误；从编队页或检查点跳层时按界面显示消耗一次入场次数。
 - 「深渊到达指定层数」的任务与推荐礼包按实际到达层数判断，此前从未记录这项进度，一直无法达成。
 - 连合迎击战的杂兵与掉落改用主表列出的内容：每关出场列表中的敌人（Boss 除外），并按列表给出掉落。此前杂兵取编号属于该关卡的全部敌人，也没有掉落。
+- 繁体翻译补充「深淵-禁踏領域-」代码各等级名称与效果的字段映射，未翻译的条目由 `translate_missing.py` 列出。
 - `tools/follow_pc_update.py` 在缓存中存在多个版本的资源目录时取最新的一份：官方客户端更新后会保留旧目录。协议导出包含带查询参数的路由。
+
+### 客户端支持
+
+| 客户端 | 版本 | 支持范围 | 结构描述 |
+| --- | --- | --- | --- |
+| Windows x64 PC，`dotabyss_x_cl` | **1.20.2** | 主要适配目标：常驻养成、主线与教程、战斗模式、活动、启动器与管理功能 | [PC schema](artifacts/master-schema-pc-1.20.2.json) |
+| Android Google Play，`com.exnoa.abyss` | 1.15.0 | 基础协议与主数据兼容 | [Play schema](artifacts/master-schema-play-1.15.0.json) |
+| Android FANZA MOD，`jp.co.fanzagames.dotabyss_x_a.mod` | 1.14.4 | 协议诊断 | [FANZA schema](artifacts/master-schema-fanza-1.14.4.json) |
+
+跟随官方更新的步骤见 [主数据接入与版本更新](docs/masterdata.md#4-跟随官方客户端更新)。
 
 ## 2026-12-12
 

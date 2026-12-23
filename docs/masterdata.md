@@ -49,7 +49,22 @@ PC 端使用客户端 `DownloadCache` 中的原始 MessagePack 主数据。首�
 - `--apply` 先把 `local.sqlite3` 整库备份到 `migration-backups/master-<时间>-<旧>-to-<新>.sqlite3`，再在一个事务里改写 `game_states`、`gameplay_progress` 的绑定并激活新主数据。
 - 之后重新运行 `setup-pc.ps1`，按新 catalog 补导资源。
 
-## 4. HTTP 接口
+新旧客户端的表结构不同时，加上 `--from-schema '<旧版本的 schema 文件>'`。存档记录的格式也有变化时，先运行 `python -m dotabyss_ps.migrations --data-dir $dataDirectory --profile '<存档名>'` 预览，确认后加 `--apply`。
+
+## 4. 跟随官方客户端更新
+
+官方客户端更新并启动过一次之后，用下面的命令把仓库绑定到新版本：
+
+```powershell
+.\.venv\Scripts\python.exe -m tools.follow_pc_update --game '<官方客户端目录>' --profile '<LocalLow 下的游戏目录>' --check
+```
+
+- `--check` 只列出差异：客户端文件、主数据表结构、协议、主数据行数，以及只有服务端使用的表有没有变化。去掉它才会改写版本清单、schema 与协议导出。
+- 分析用的客户端副本（`--client`）须换成同一版本，并重新生成 dummy 程序集。
+- 只有服务端使用的表内容变化时，核对后加 `--accept-bindings` 记录新的指纹。
+- 本机客户端在官方客户端完成一括下载后再重新准备，否则会缺少新版本的资源。
+
+## 5. HTTP 接口
 
 - `/local/master`：返回当前激活主数据的元信息。
 - `/local/master/<revision>/first.msgpack`：用于诊断读取。

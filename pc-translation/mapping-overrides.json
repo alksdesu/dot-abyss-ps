@@ -21,5 +21,9 @@
   },
   "MCoachingQuests": {
     "name": "m_coaching_quests"
+  },
+  "MNetherCodeLevelEffects": {
+    "name": "m_nether_codes",
+    "description": "m_nether_codes"
   }
 }
