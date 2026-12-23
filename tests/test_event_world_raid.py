@@ -181,9 +181,10 @@ def test_a_challenge_spends_a_ticket_and_the_fuel_of_its_formation(raid):
     assert (started["quest_type"], started["quest_id"], started["stage_type"]) == (108, quest["id"], 2)
     stage = json.loads(started["stage_detail"])
     master = next(row for row in table(context, "m_defend_stages") if row["id"] == quest["stage_id"])
-    own = {row["id"] for row in table(context, "m_enemies") if row["id"] // 100 == quest["stage_id"]} - {master["m_enemy_id"]}
+    listed = {row["m_enemy_id"]: row["is_boss"] for row in table(context, "m_event_world_raid_quest_view_enemies") if row[KIND.field] == quest["id"]}
     assert stage["boss_enemy"]["m_enemy_id"] == master["m_enemy_id"]
-    assert {row["m_enemy_id"] for row in stage["enemies"]} == own and own
+    assert listed.pop(master["m_enemy_id"]) == 1
+    assert sorted(row["m_enemy_id"] for row in stage["enemies"]) == sorted(listed) != []
     assert [row["m_defensive_unit_id"] for row in stage["defensive_units"]] == [unit["id"]]
     assert tickets(context, quest) == 1 and held(context, "t_items", "m_item_id", FUEL) == 0
     before = snapshot(context)
@@ -213,6 +214,29 @@ def test_clearing_grants_the_first_reward_once_and_points_every_time(raid):
     assert snapshot(context) == before
     again = clear(context, quest)
     assert again["first_rewards"] == [] and again["personal_total_point"] == points(context, event) == 2 * gain
+
+
+def test_defeated_enemies_drop_what_the_quest_lists(raid, monkeypatch):
+    context, event = raid
+    monkeypatch.setitem(DEFAULT_RULES, "battle_drop_probability_per_mille", 1000)
+    quest = levels(context, event)[1]
+    listed = {(row["content_type"], row["content_id"]) for row in table(context, "m_event_world_raid_quest_view_drops") if row[KIND.field] == quest["id"]}
+    give_tickets(context, quest, 2)
+    won = clear(context, quest)
+    assert won["drops"] and {(row["content_type"], row["content_id"]) for row in won["drops"]} <= listed
+    skipped = call(context, ROUTE + "skip-quest", {KIND.field: quest["id"], "skip_count": 1})
+    assert skipped["drops"] and {(row["content_type"], row["content_id"]) for row in skipped["drops"]} <= listed
+
+
+def test_every_quest_lists_its_boss_and_enemies(raid):
+    context, event = raid
+    views = {}
+    for row in table(context, "m_event_world_raid_quest_view_enemies"):
+        views.setdefault(row[KIND.field], []).append(row)
+    bosses = {row["id"]: row["m_enemy_id"] for row in table(context, "m_defend_stages")}
+    for quest in levels(context, event).values():
+        assert [row["m_enemy_id"] for row in views[quest["id"]] if row["is_boss"]] == [bosses[quest["stage_id"]]]
+        assert any(not row["is_boss"] for row in views[quest["id"]])
 
 
 def test_point_goals_are_granted_once_from_the_top_page(raid):

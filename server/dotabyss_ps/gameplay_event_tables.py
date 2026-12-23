@@ -50,6 +50,8 @@ EVENT_TABLES = {
     'm_event_commission_quests',
     'm_event_world_raid_quests',
     'm_event_world_raid_quest_rewards',
+    'm_event_world_raid_quest_view_enemies',
+    'm_event_world_raid_quest_view_drops',
     'm_event_world_raid_level_groups',
     'm_event_world_raid_rewards',
     'm_event_world_raid_reward_groups',

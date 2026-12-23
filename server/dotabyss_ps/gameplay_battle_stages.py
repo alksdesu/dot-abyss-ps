@@ -7,8 +7,6 @@ from .gameplay_catalog import GameplayError, number
 from .gameplay_battle_modes import battle_mode
 from .gameplay_effects import research_effects
 
-ENEMY_IDS_PER_STAGE = 100
-
 
 class StageBuilder:
     def __init__(self, game, seed, kind="main", quest_id=0, defensive_type=None, defensive_quest_id=0, defensive_boss_id=0):
@@ -215,19 +213,12 @@ class StageBuilder:
             raise GameplayError("Defend stage has no bound enemy lineup", 503, 5036)
         return {row["m_enemy_id"] for row in views if not row["is_boss"]}
 
-    def own_enemies(self, master):
-        # Enemy ids open with the id of their stage; a mode without a listed lineup takes every other enemy of the stage.
-        found = {row["id"] for row in self.catalog.rows("m_enemies") if row["id"] // ENEMY_IDS_PER_STAGE == master["id"]} - {master["m_enemy_id"]}
-        if not found:
-            raise GameplayError("Defend stage has no bound enemy lineup", 503, 5036)
-        return found
-
     def disaster(self, stage_id, fixed_fort_id, party_no):
         master = self.catalog.get("m_defend_stages", stage_id)
         available_lines = number(master["available_defence_line"], 1, 1000)
         enemies = []
         if master["m_defend_stage_enemy_group_id"]:
-            candidates = self.own_enemies(master) if self.mode.stage_enemies else self.listed_enemies(stage_id)
+            candidates = self.listed_enemies(stage_id)
             for _ in range(self.game.rules["battle_defence_enemy_copies"]):
                 for index, enemy_id in enumerate(sorted(candidates)):
                     enemies.append(self.enemy({"m_enemy_id": enemy_id, "set_position": index,
