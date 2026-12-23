@@ -34,7 +34,7 @@ def start(context):
     unlock_nether(context)
     call(context, "api/party/exploration/edit", party_body())
     return call(context, "api/nether/start", {"m_nether_id": 1, "m_nether_map_id": 1, "party_no": 1,
-                                              "use_ticket": 0, "start_floor_level": 1})
+                                              "use_ticket": 0, "start_floor_level": 1, "difficulty_level": 0})
 
 
 def coordinate(floor):
@@ -80,7 +80,7 @@ def clear_codes(context):
 def test_nether_listing_start_frozen_party_battle_restore_and_return(setup_gameplay):
     context = setup_gameplay
     unlock_nether(context)
-    listing = call(context, "api/nether")
+    listing = call(context, "api/nether", {"m_nether_id": 1, "m_nether_map_id": 1})
     assert listing["party_detail"] is None
     initial = start(context)
     assert len({row["floor_level"] for row in initial["t_nether_map_floors"]}) == 150
@@ -151,7 +151,7 @@ def test_nether_shop_purchases_are_bound_to_floor_and_stock(setup_gameplay):
     call(context, "api/nether/update", coordinate(floor))
     item = next(row for row in catalog.rows("m_nether_floor_shop_contents") if row["m_nether_floor_shop_id"] == floor["extend_id"])
     mutate(context, lambda s, _: s["records"]["t_nethers"]["up"][0].update(nether_gold=100000))
-    body = {"shop_item_amount": [{"m_nether_floor_shop_content_id": item["id"], "amount": 1}]}
+    body = {"m_nether_id": 1, "m_nether_map_id": 1, "shop_item_amount": [{"m_nether_floor_shop_content_id": item["id"], "amount": 1}]}
     response = call(context, "api/nether/update-shop", body)
     assert response["shop_histories"] == body["shop_item_amount"]
     stable = snapshot(context)
@@ -162,7 +162,7 @@ def test_nether_shop_purchases_are_bound_to_floor_and_stock(setup_gameplay):
 def test_nether_sphere_upgrade_costs_and_stale_level_rollback(setup_gameplay):
     context = setup_gameplay
     unlock_nether(context)
-    call(context, "api/nether")
+    call(context, "api/nether", {"m_nether_id": 1, "m_nether_map_id": 1})
     catalog = GameplayCatalog(context.tables, context.schema)
     sphere = next(row for row in catalog.rows("m_nether_spheres") if row["type"] == 1 and row["level"] == 1)
     costs = [row for row in catalog.rows("m_nether_sphere_costs") if row["m_nether_sphere_id"] == sphere["id"]]
@@ -173,7 +173,7 @@ def test_nether_sphere_upgrade_costs_and_stale_level_rollback(setup_gameplay):
             if cost["content_type"] == 30:
                 put(s, "t_items", {"m_item_id": cost["content_id"]}, {"amount": 10000})
     mutate(context, seed)
-    before = call(context, "api/nether")["t_nether_point"]["max_nether_code"]
+    before = call(context, "api/nether", {"m_nether_id": 1, "m_nether_map_id": 1})["t_nether_point"]["max_nether_code"]
     body = {"m_nether_id": 1, "m_nether_map_id": 1, "m_nether_sphere_board_id": sphere["m_nether_sphere_board_id"],
             "m_nether_sphere_id": sphere["id"], "current_level": 0}
     response = call(context, "api/nether/upgrade-sphere", body)
@@ -190,7 +190,7 @@ def test_nether_skip_ticket_consumption_and_code_draws(setup_gameplay, rare):
     start(context)
     item_id = 200008 if rare else 200007
     mutate(context, lambda s, _: put(s, "t_items", {"m_item_id": item_id}, {"amount": 1}))
-    body = {"m_nether_id": 1, "m_nether_map_id": 1, "start_floor_level": 1, "is_rare": rare, "party_no": 1, "lock_items": []}
+    body = {"m_nether_id": 1, "m_nether_map_id": 1, "start_floor_level": 1, "is_rare": rare, "party_no": 1, "lock_items": [], "difficulty_level": 0}
     headers = {**context.headers, "x-request-id": "nether-skip"}
     response = call(context, "api/nether/skip", body, headers=headers)
     assert nether(context)["floor_level"] == 10
@@ -206,7 +206,7 @@ def test_nether_skip_ticket_consumption_and_code_draws(setup_gameplay, rare):
 def test_nether_loop_stamina_mission_uses_actual_stamina_and_receipts(setup_gameplay):
     context = setup_gameplay
     unlock_nether(context)
-    call(context, "api/nether")
+    call(context, "api/nether", {"m_nether_id": 1, "m_nether_map_id": 1})
     mutate(context, lambda _, p: p["features"]["statistics"]["data"]["totals"].update({"130001:0:0": 1200}))
     body = {"m_mission_ids": [93000001]}
     headers = {**context.headers, "x-request-id": "nether-ticket-reward"}
@@ -234,3 +234,12 @@ def test_nether_event_resolution_is_once(setup_gameplay):
     stable = snapshot(context)
     call(context, "api/nether/update-event", body)
     assert snapshot(context) == stable
+
+
+def test_the_nether_is_read_with_the_query_the_client_sends(setup_gameplay):
+    context = setup_gameplay
+    unlock_nether(context)
+    assert set(call(context, "api/nether/all")) == {"records", "notifies"}
+    assert call(context, "api/nether", {"m_nether_id": 1, "m_nether_map_id": 1})["t_nether_point"]["m_nether_id"] == 1
+    for query in ({}, {"m_nether_id": 1}, {"m_nether_id": "x", "m_nether_map_id": 1}, {"m_nether_id": [1, 1], "m_nether_map_id": 1}):
+        call(context, "api/nether", query, expected=400)

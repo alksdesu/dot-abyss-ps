@@ -2,8 +2,8 @@
   "schema_version": 1,
   "client": {
     "package": "dotabyss_x_cl",
-    "version": "1.19.1",
-    "metadata_sha256": "11fe8dafe7194aa413ad02383ecf3f8203183c81e6cfc1041e67db273a1a56a6"
+    "version": "1.20.2",
+    "metadata_sha256": "8548ade61a557c7350302782293f455bc6fdb92a2c6f5360084dbd19f69e128e"
   },
   "client_identity_source": {
     "package_field": "DMM GAMES PLAYER product ID, not an Android package",
@@ -11,12 +11,12 @@
     "version_field": "PlayerSettings.bundleVersion",
     "runtime_verification_required": true
   },
-  "native_library_sha256": "db6b86e8329d5da0c0f3eaa2b5bbd06817f39c4d726ffb5e886e30e3effe8163",
-  "field_order_source": "PC 1.19.1 native metadata declaration order; MFirstDownload array element types bound through GameAssembly PE IL2CPP type registration",
+  "native_library_sha256": "15927207ef4d5a0a847b29c745dda92fd6d8f0196597ed9e982ff73e174dacf2",
+  "field_order_source": "PC 1.20.2 native metadata declaration order; MFirstDownload array element types bound through GameAssembly PE IL2CPP type registration",
   "source_fingerprints": {
-    "metadata": "11fe8dafe7194aa413ad02383ecf3f8203183c81e6cfc1041e67db273a1a56a6",
-    "native_library": "db6b86e8329d5da0c0f3eaa2b5bbd06817f39c4d726ffb5e886e30e3effe8163",
-    "master": "fb70b3cc1fc5fe8764f12accbb5c445b54ca394742b171d9a3f59b8248ff9075"
+    "metadata": "8548ade61a557c7350302782293f455bc6fdb92a2c6f5360084dbd19f69e128e",
+    "native_library": "15927207ef4d5a0a847b29c745dda92fd6d8f0196597ed9e982ff73e174dacf2",
+    "master": "35e11204573cea79fda11737dcb784b0a461239a3c196634da64d75dc99c8e29"
   },
   "tables": {
     "m_initial_contents": [
@@ -7323,6 +7323,50 @@
         "type": "int"
       }
     ],
+    "m_event_world_raid_quest_view_drops": [
+      {
+        "name": "id",
+        "type": "long"
+      },
+      {
+        "name": "m_event_world_raid_quest_id",
+        "type": "long"
+      },
+      {
+        "name": "content_type",
+        "type": "int"
+      },
+      {
+        "name": "content_id",
+        "type": "long"
+      },
+      {
+        "name": "is_rare_drop",
+        "type": "int"
+      }
+    ],
+    "m_event_world_raid_quest_view_enemies": [
+      {
+        "name": "id",
+        "type": "long"
+      },
+      {
+        "name": "m_event_world_raid_quest_id",
+        "type": "long"
+      },
+      {
+        "name": "m_enemy_id",
+        "type": "long"
+      },
+      {
+        "name": "is_boss",
+        "type": "int"
+      },
+      {
+        "name": "asset_id",
+        "type": "string"
+      }
+    ],
     "m_event_world_raid_level_groups": [
       {
         "name": "id",
@@ -10123,6 +10167,26 @@
         "type": "string"
       },
       {
+        "name": "type",
+        "type": "int"
+      },
+      {
+        "name": "nether_code_amount",
+        "type": "int"
+      },
+      {
+        "name": "free_add_stack",
+        "type": "int"
+      },
+      {
+        "name": "free_max_stack",
+        "type": "int"
+      },
+      {
+        "name": "m_novel_other_id",
+        "type": "long"
+      },
+      {
         "name": "open_at",
         "type": "string"
       },
@@ -10195,6 +10259,36 @@
         "type": "int"
       }
     ],
+    "m_nether_map_difficulties": [
+      {
+        "name": "id",
+        "type": "long"
+      },
+      {
+        "name": "m_nether_map_id",
+        "type": "long"
+      },
+      {
+        "name": "difficulty",
+        "type": "int"
+      },
+      {
+        "name": "type",
+        "type": "int"
+      },
+      {
+        "name": "parameter_1",
+        "type": "int"
+      },
+      {
+        "name": "parameter_2",
+        "type": "int"
+      },
+      {
+        "name": "parameter_3",
+        "type": "int"
+      }
+    ],
     "m_nether_floor_events": [
       {
         "name": "id",
@@ -10251,6 +10345,14 @@
         "type": "string"
       },
       {
+        "name": "condition_type",
+        "type": "int"
+      },
+      {
+        "name": "condition_parameter",
+        "type": "int"
+      },
+      {
         "name": "target_type_1",
         "type": "int"
       },
@@ -10275,6 +10377,22 @@
         "type": "long"
       },
       {
+        "name": "success_event_part_id",
+        "type": "long"
+      },
+      {
+        "name": "failure_event_part_id",
+        "type": "long"
+      },
+      {
+        "name": "m_nether_floor_event_part_content_id",
+        "type": "long"
+      },
+      {
+        "name": "m_nether_floor_event_part_amount",
+        "type": "int"
+      },
+      {
         "name": "content_type",
         "type": "int"
       },
@@ -10284,6 +10402,24 @@
       },
       {
         "name": "amount",
+        "type": "int"
+      }
+    ],
+    "m_nether_floor_event_roulettes": [
+      {
+        "name": "id",
+        "type": "long"
+      },
+      {
+        "name": "initial_ratio",
+        "type": "int"
+      },
+      {
+        "name": "sub_ratio",
+        "type": "int"
+      },
+      {
+        "name": "min_ratio",
         "type": "int"
       }
     ],
@@ -10409,12 +10545,62 @@
         "type": "string"
       },
       {
+        "name": "type",
+        "type": "int"
+      },
+      {
         "name": "rarity",
         "type": "int"
       },
       {
         "name": "category",
         "type": "int"
+      },
+      {
+        "name": "effect_type",
+        "type": "int"
+      },
+      {
+        "name": "effect_parameter_1",
+        "type": "long"
+      },
+      {
+        "name": "effect_parameter_2",
+        "type": "long"
+      },
+      {
+        "name": "effect_parameter_3",
+        "type": "long"
+      },
+      {
+        "name": "asset_id",
+        "type": "string"
+      },
+      {
+        "name": "power",
+        "type": "int"
+      }
+    ],
+    "m_nether_code_level_effects": [
+      {
+        "name": "id",
+        "type": "long"
+      },
+      {
+        "name": "m_nether_code_id",
+        "type": "long"
+      },
+      {
+        "name": "level",
+        "type": "int"
+      },
+      {
+        "name": "name",
+        "type": "string"
+      },
+      {
+        "name": "description",
+        "type": "string"
       },
       {
         "name": "effect_type",
@@ -10625,6 +10811,118 @@
       {
         "name": "require_amount",
         "type": "int"
+      }
+    ],
+    "m_nether_campaigns": [
+      {
+        "name": "id",
+        "type": "long"
+      },
+      {
+        "name": "m_nether_id",
+        "type": "long"
+      },
+      {
+        "name": "m_nether_campaign_content_group_no",
+        "type": "long"
+      },
+      {
+        "name": "begin_at",
+        "type": "string"
+      },
+      {
+        "name": "end_at",
+        "type": "string"
+      }
+    ],
+    "m_nether_campaign_contents": [
+      {
+        "name": "id",
+        "type": "long"
+      },
+      {
+        "name": "group_no",
+        "type": "int"
+      },
+      {
+        "name": "display_order",
+        "type": "int"
+      },
+      {
+        "name": "content_type",
+        "type": "int"
+      },
+      {
+        "name": "content_id",
+        "type": "long"
+      }
+    ],
+    "m_nether_mileage_rewards": [
+      {
+        "name": "id",
+        "type": "long"
+      },
+      {
+        "name": "m_nether_id",
+        "type": "long"
+      },
+      {
+        "name": "loop_type",
+        "type": "int"
+      },
+      {
+        "name": "point",
+        "type": "int"
+      },
+      {
+        "name": "is_feature",
+        "type": "int"
+      },
+      {
+        "name": "content_type",
+        "type": "int"
+      },
+      {
+        "name": "content_id",
+        "type": "long"
+      },
+      {
+        "name": "amount",
+        "type": "int"
+      },
+      {
+        "name": "effect_type",
+        "type": "int"
+      },
+      {
+        "name": "effect_parameter_1",
+        "type": "int"
+      },
+      {
+        "name": "effect_parameter_2",
+        "type": "int"
+      },
+      {
+        "name": "effect_parameter_3",
+        "type": "int"
+      }
+    ],
+    "m_nether_mileage_banners": [
+      {
+        "name": "id",
+        "type": "long"
+      },
+      {
+        "name": "asset_id",
+        "type": "string"
+      },
+      {
+        "name": "begin_at",
+        "type": "string"
+      },
+      {
+        "name": "end_at",
+        "type": "string"
       }
     ],
     "m_feature_locks": [
@@ -11280,18 +11578,18 @@
     "skip_unknown_tables": true,
     "unknown_table_evidence": {
       "method": "MFirstDownloadFormatter.Deserialize",
-      "token": "0x0600266d",
-      "rva": "0x4b34410",
-      "method_end_rva": "0x4b4b00c",
+      "token": "0x060026d0",
+      "rva": "0x4d33ee0",
+      "method_end_rva": "0x4d4b3e0",
       "unknown_key_branch_rvas": [
-        "0x4b36988",
-        "0x4b369d3"
+        "0x4d36528",
+        "0x4d36573"
       ],
-      "skip_block_rva": "0x4b4aef1",
-      "skip_call": "0x4b4aef6 -> MessagePackReader.Skip 0x3bea370",
-      "map_next_entry_rva": "0x4b4aefb",
-      "client_metadata_sha256": "11fe8dafe7194aa413ad02383ecf3f8203183c81e6cfc1041e67db273a1a56a6",
-      "native_library_sha256": "db6b86e8329d5da0c0f3eaa2b5bbd06817f39c4d726ffb5e886e30e3effe8163"
+      "skip_block_rva": "0x4d4b2c3",
+      "skip_call": "0x4d4b2c8 -> MessagePackReader.Skip 0x3cb41f0",
+      "map_next_entry_rva": "0x4d4b2cd",
+      "client_metadata_sha256": "8548ade61a557c7350302782293f455bc6fdb92a2c6f5360084dbd19f69e128e",
+      "native_library_sha256": "15927207ef4d5a0a847b29c745dda92fd6d8f0196597ed9e982ff73e174dacf2"
     },
     "defaulted_tails": {}
   }

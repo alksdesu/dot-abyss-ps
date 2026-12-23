@@ -86,7 +86,7 @@ def fix_code(game, body):
 
 @frozen_nether
 def reload_code(game, body):
-    current = ensure(game)
+    current = record(game, body["m_nether_id"], body["m_nether_map_id"])
     run(game)
     if not current["m_nether_code_ids"] or current["code_reload"] >= point_view(game)["max_code_reload"]:
         raise GameplayError("No Nether code redraw is available")
@@ -137,7 +137,7 @@ def erosion(game, amount):
     for definition in effects:
         if definition["effect_type"] in (6, 7):
             modifier += definition["effect_parameter_1"] * (1 if definition["effect_type"] == 6 else -1)
-    current["erosion_point"] = min(100, max(0, current["erosion_point"] + amount + modifier))
+    current["erosion_point"] = min(current["max_erosion_point"], max(0, current["erosion_point"] + amount + modifier))
 
 
 @frozen_nether
@@ -238,7 +238,7 @@ def update_event(game, body):
 
 @frozen_nether
 def update_shop(game, body):
-    current, data = ensure(game), run(game)
+    current, data = record(game, body["m_nether_id"], body["m_nether_map_id"]), run(game)
     floor = next((row for row in data["floors"] if row["floor_level"] == current["floor_level"] and row["floor_index"] == current["floor_index"]), None)
     if floor is None or game.catalog.get("m_nether_map_floors", floor["m_nether_map_floor_id"])["type"] != 6:
         raise GameplayError("No Nether shop is open")

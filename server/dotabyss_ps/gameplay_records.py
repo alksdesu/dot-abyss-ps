@@ -41,8 +41,9 @@ OPTIONAL_ROW_FIELDS = {
     "t_novel_others": {"long": "id m_novel_other_id", "int": "is_unread"},
     "t_novel_events": {"long": "id user_id", "ulong": "m_novel_event_id", "int": "is_unread"},
     "t_nethers": {"long": "id user_id m_nether_id m_nether_map_id m_nether_map_floor_id",
-                  "int": "status floor_level floor_index max_floor_level max_cleared_floor_level continuance_floor_level code_reload erosion_point nether_gold treasure_key hidden_count strong_enemy_count used_ticket used_ticket_day latest_event_number",
+                  "int": "status floor_level floor_index max_floor_level max_cleared_floor_level continuance_floor_level code_reload erosion_point nether_gold treasure_key hidden_count strong_enemy_count used_ticket used_ticket_day latest_event_number max_erosion_point difficulty_level max_cleared_difficulty_level last_code_lotte_rarity_type last_code_lotte_category_type roulette_success_count",
                   "long_ids": "m_nether_code_ids"},
+    "t_nether_last_parties": {"long": "id", "int": "m_nether_type party_no"},
     "t_building_skills": {"long": "id user_id m_building_id", "int": "skill_type skill_level checked_skill_level"},
     "t_weapons": {"long": "id user_id", "ulong": "m_weapon_id", "uint": "up_count", "ushort": "quality_type", "int": "is_lock is_appraisal appraisal_count"},
     "t_armors": {"long": "id user_id", "ulong": "m_armor_id", "uint": "up_count", "ushort": "quality_type", "int": "is_lock is_appraisal appraisal_count"},
@@ -138,7 +139,8 @@ def merge_changes(records, changes):
 
 
 def validate_optional_records(state):
-    if len(rows(state, "t_nethers")) > 1 or any(row["status"] not in (1, 2, 3, 5, 6, 7, 8) for row in rows(state, "t_nethers")):
+    nethers = rows(state, "t_nethers")
+    if len({row["m_nether_id"] for row in nethers}) != len(nethers) or any(row["status"] not in (1, 2, 3, 5, 6, 7, 8) for row in nethers):
         raise ValueError("Stored Nether state is invalid")
     if any(r["rest_amount"] > r["acquire_amount"] for r in rows(state, "t_payment_dmm_currencies")):
         raise ValueError("Stored paid currency exceeds its issued amount")

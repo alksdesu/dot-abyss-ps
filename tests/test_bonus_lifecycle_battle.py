@@ -1,5 +1,7 @@
+import base64
 import copy
 import json
+import zlib
 from datetime import timedelta
 
 import pytest
@@ -12,7 +14,7 @@ from dotabyss_ps.gameplay_event_quest_state import QUEST_KINDS, node_record, pre
 from dotabyss_ps.gameplay_battle_session import battle_state, create_session
 from dotabyss_ps.gameplay_main_repeat import skipped_result
 from dotabyss_ps.gameplay_nether import cancel, start
-from dotabyss_ps.gameplay_nether_configuration import freeze_configuration, frozen_game, validate_configuration
+from dotabyss_ps.gameplay_nether_configuration import NETHER_TABLES, freeze_configuration, frozen_game, validate_configuration
 from dotabyss_ps.gameplay_nether_events import resolve_floor
 from dotabyss_ps.gameplay_nether_state import point_view, state
 from dotabyss_ps.gameplay_records import put
@@ -23,7 +25,7 @@ from test_nether_growth import game_with_party
 
 def begin_nether(game):
     start(game, {"m_nether_id": 1, "m_nether_map_id": 1, "party_no": 1,
-                 "use_ticket": 0, "start_floor_level": 1})
+                 "use_ticket": 0, "start_floor_level": 1, "difficulty_level": 0})
     return state(game)["run"]
 
 
@@ -46,7 +48,7 @@ def test_nether_configuration_freezes_rules_master_and_preserves_live_context(re
     assert game.catalog.get("m_nether_spheres", 10021)["effect_parameter_1"] == 777
     assert len(json.dumps(expedition["configuration"]).encode()) < 256 * 1024
     Store._state_json(game.progress)
-    cancel(game, {})
+    cancel(game, {"m_nether_id": 1, "m_nether_map_id": 1})
     state(game)["free_entries"] = {}
     following = begin_nether(game)
     resolve_floor(game, following["floors"][0])
@@ -79,11 +81,31 @@ def test_nether_rule_scope_does_not_leak_into_global_reconciliation(reward_game)
     point_view(game)
     game.rules = {**game.rules, "idle_max_seconds": 72000, "nether_initial_code_limit": 99}
     game.now += timedelta(days=1)
-    response = game.execute("api/nether", "GET", {})
+    response = game.execute("api/nether", "GET", {"m_nether_id": 1, "m_nether_map_id": 1})
     assert response["t_nether_point"]["max_nether_code"] == 8
     assert game.state["records"]["t_idle_exploration_statuses"]["up"][0]["explorable_duration"] == 72000
     assert game.rules["idle_max_seconds"] == 72000
     assert frozen_game(game).now == game.now
+
+
+def test_nether_snapshot_of_an_earlier_client_gains_the_new_layout(reward_game):
+    game = game_with_party(reward_game)
+    expedition = begin_nether(game)
+    tables = {name: copy.deepcopy(game.catalog.rows(name)) for name in NETHER_TABLES.intersection(game.catalog.tables)}
+    for row in tables["m_nether_codes"]:
+        del row["type"]
+    tables["m_nether_codes"][0]["power"] = 987654
+    retired = tables["m_nether_codes"][1]["id"]
+    del game.catalog.tables["m_nether_codes"][retired]
+    del tables["m_nether_floor_powers"]
+    encoded = json.dumps(tables).encode()
+    expedition["configuration"] = {**expedition["configuration"], "master": {
+        "encoding": "zlib-base64", "bytes": len(encoded), "data": base64.b64encode(zlib.compress(encoded)).decode()}}
+    frozen = frozen_game(game).catalog
+    first = frozen.get("m_nether_codes", tables["m_nether_codes"][0]["id"])
+    assert first["power"] == 987654 and first["type"] == game.catalog.get("m_nether_codes", first["id"])["type"]
+    assert frozen.get("m_nether_codes", retired)["type"] == 0
+    assert frozen.rows("m_nether_floor_powers") == game.catalog.rows("m_nether_floor_powers")
 
 
 @pytest.mark.parametrize("damage", [

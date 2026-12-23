@@ -34,7 +34,7 @@ def source_record(path: Path, root: Path) -> dict:
 
 def select_protocol_literals(literals: list[str]) -> dict:
     return {
-        "routes": sorted({value for value in literals if re.fullmatch(r"api/[a-z0-9_/{}/-]+", value)}),
+        "routes": sorted({value for value in literals if re.fullmatch(r"api/[a-z0-9_/{}/-]+(?:\?[a-z0-9_]+=\{\d+\}(?:&[a-z0-9_]+=\{\d+\})*)?", value)}),
         "headers": sorted(HEADERS.intersection(literals), key=str.casefold),
         "content_types": sorted({value for value in literals if value in {
             "application/json", "application/x-msgpack", "application/octet-stream",

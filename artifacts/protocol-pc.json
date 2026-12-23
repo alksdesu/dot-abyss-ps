@@ -2,10 +2,10 @@
  "schema_version": 1,
  "client": {
   "package": "dotabyss_x_cl",
-  "version": "1.19.1",
-  "metadata_sha256": "11fe8dafe7194aa413ad02383ecf3f8203183c81e6cfc1041e67db273a1a56a6"
+  "version": "1.20.2",
+  "metadata_sha256": "8548ade61a557c7350302782293f455bc6fdb92a2c6f5360084dbd19f69e128e"
  },
- "native_library_sha256": "db6b86e8329d5da0c0f3eaa2b5bbd06817f39c4d726ffb5e886e30e3effe8163",
+ "native_library_sha256": "15927207ef4d5a0a847b29c745dda92fd6d8f0196597ed9e982ff73e174dacf2",
  "routes": [
   "api/ban-warning/confirm",
   "api/battle-session/status",
@@ -191,14 +191,16 @@
   "api/mission/reward/receive",
   "api/mypage/login",
   "api/mypage/login-bonus/history",
-  "api/nether",
   "api/nether-mission/list",
   "api/nether-mission/reward/receive",
+  "api/nether/all",
   "api/nether/cancel",
   "api/nether/clear-battle",
   "api/nether/close-battle",
   "api/nether/continue",
+  "api/nether/convert-mileage",
   "api/nether/fix-code",
+  "api/nether/read-novel",
   "api/nether/reload-code",
   "api/nether/result",
   "api/nether/skip",
@@ -208,6 +210,7 @@
   "api/nether/update-event",
   "api/nether/update-shop",
   "api/nether/upgrade-sphere",
+  "api/nether?m_nether_id={0}&m_nether_map_id={1}",
   "api/novel/read",
   "api/party/delete",
   "api/party/disaster/edit/all",
@@ -5919,6 +5922,10 @@
     {
      "name": "t_nethers",
      "type": "Project.Api.NetherListEntity"
+    },
+    {
+     "name": "t_nether_last_parties",
+     "type": "Project.Api.NetherLastPartiesListEntity"
     },
     {
      "name": "t_nether_items",
@@ -13742,9 +13749,36 @@
   },
   {
    "assembly": "Project.dll",
-   "full_name": "Project.Api.NetherCancelRequestEntity",
+   "full_name": "Project.Api.NetherAllRequestEntity",
    "base_type": "System.Object",
    "fields": []
+  },
+  {
+   "assembly": "Project.dll",
+   "full_name": "Project.Api.NetherAllApiResponseEntity",
+   "base_type": "Absf.Api.ApiResponseEntity`1<Project.Api.NetherAllResponseEntity>",
+   "fields": []
+  },
+  {
+   "assembly": "Project.dll",
+   "full_name": "Project.Api.NetherAllResponseEntity",
+   "base_type": "Project.Api.AppContentsEntityBase",
+   "fields": []
+  },
+  {
+   "assembly": "Project.dll",
+   "full_name": "Project.Api.NetherCancelRequestEntity",
+   "base_type": "System.Object",
+   "fields": [
+    {
+     "name": "m_nether_id",
+     "type": "long"
+    },
+    {
+     "name": "m_nether_map_id",
+     "type": "long"
+    }
+   ]
   },
   {
    "assembly": "Project.dll",
@@ -13861,6 +13895,10 @@
     {
      "name": "t_nether_map_floors",
      "type": "Project.Api.NetherMapFloorEntity[]"
+    },
+    {
+     "name": "<QuestType>k__BackingField",
+     "type": "Project.Api.BattleQuestType"
     }
    ]
   },
@@ -13909,6 +13947,10 @@
     {
      "name": "result_rewards",
      "type": "Project.Api.DropContentEntity[]"
+    },
+    {
+     "name": "<QuestType>k__BackingField",
+     "type": "Project.Api.BattleQuestType"
     }
    ]
   },
@@ -14001,6 +14043,54 @@
   },
   {
    "assembly": "Project.dll",
+   "full_name": "Project.Api.NetherConvertMileageRequestEntity",
+   "base_type": "System.Object",
+   "fields": [
+    {
+     "name": "m_nether_id",
+     "type": "long"
+    },
+    {
+     "name": "current_mileage",
+     "type": "int"
+    }
+   ]
+  },
+  {
+   "assembly": "Project.dll",
+   "full_name": "Project.Api.NetherConvertMileageApiResponseEntity",
+   "base_type": "Absf.Api.ApiResponseEntity`1<Project.Api.NetherConvertMileageResponseEntity>",
+   "fields": []
+  },
+  {
+   "assembly": "Project.dll",
+   "full_name": "Project.Api.NetherConvertMileageResponseEntity",
+   "base_type": "Project.Api.AppContentsEntityBase",
+   "fields": [
+    {
+     "name": "before_t_nether_point",
+     "type": "Project.Api.NetherPointEntity"
+    },
+    {
+     "name": "after_t_nether_point",
+     "type": "Project.Api.NetherPointEntity"
+    },
+    {
+     "name": "granted_contents",
+     "type": "Project.Api.DropContentEntity[]"
+    },
+    {
+     "name": "received_reward_ids",
+     "type": "long[]"
+    },
+    {
+     "name": "granted_mileage_point_by_convert",
+     "type": "int"
+    }
+   ]
+  },
+  {
+   "assembly": "Project.dll",
    "full_name": "Project.Api.NetherEntity",
    "base_type": "System.Object",
    "fields": [
@@ -14057,8 +14147,28 @@
      "type": "int"
     },
     {
+     "name": "max_erosion_point",
+     "type": "int"
+    },
+    {
+     "name": "difficulty_level",
+     "type": "int"
+    },
+    {
+     "name": "max_cleared_difficulty_level",
+     "type": "int"
+    },
+    {
      "name": "m_nether_code_ids",
      "type": "long[]"
+    },
+    {
+     "name": "last_code_lotte_rarity_type",
+     "type": "int"
+    },
+    {
+     "name": "last_code_lotte_category_type",
+     "type": "int"
     },
     {
      "name": "nether_gold",
@@ -14086,6 +14196,10 @@
     },
     {
      "name": "latest_event_number",
+     "type": "int"
+    },
+    {
+     "name": "roulette_success_count",
      "type": "int"
     }
    ]
@@ -14175,6 +14289,31 @@
    "assembly": "Project.dll",
    "full_name": "Project.Api.NetherItemListEntity",
    "base_type": "Project.Api.UpDownEntityBase`1<Project.Api.NetherItemEntity>",
+   "fields": []
+  },
+  {
+   "assembly": "Project.dll",
+   "full_name": "Project.Api.NetherLastPartiesEntity",
+   "base_type": "System.Object",
+   "fields": [
+    {
+     "name": "id",
+     "type": "long"
+    },
+    {
+     "name": "m_nether_type",
+     "type": "int"
+    },
+    {
+     "name": "party_no",
+     "type": "int"
+    }
+   ]
+  },
+  {
+   "assembly": "Project.dll",
+   "full_name": "Project.Api.NetherLastPartiesListEntity",
+   "base_type": "Project.Api.UpDownEntityBase`1<Project.Api.NetherLastPartiesEntity>",
    "fields": []
   },
   {
@@ -14507,14 +14646,58 @@
     {
      "name": "total_score",
      "type": "long"
+    },
+    {
+     "name": "mileage_point",
+     "type": "int"
+    },
+    {
+     "name": "received_mileage_point",
+     "type": "int"
+    },
+    {
+     "name": "free_stack",
+     "type": "int"
     }
    ]
   },
   {
    "assembly": "Project.dll",
+   "full_name": "Project.Api.NetherReadNovelRequestEntity",
+   "base_type": "System.Object",
+   "fields": [
+    {
+     "name": "m_novel_other_id",
+     "type": "long"
+    }
+   ]
+  },
+  {
+   "assembly": "Project.dll",
+   "full_name": "Project.Api.NetherReadNovelApiResponseEntity",
+   "base_type": "Absf.Api.ApiResponseEntity`1<Project.Api.NetherReadNovelResponseEntity>",
+   "fields": []
+  },
+  {
+   "assembly": "Project.dll",
+   "full_name": "Project.Api.NetherReadNovelResponseEntity",
+   "base_type": "Project.Api.AppContentsEntityBase",
+   "fields": []
+  },
+  {
+   "assembly": "Project.dll",
    "full_name": "Project.Api.NetherReloadCodeRequestEntity",
    "base_type": "System.Object",
-   "fields": []
+   "fields": [
+    {
+     "name": "m_nether_id",
+     "type": "long"
+    },
+    {
+     "name": "m_nether_map_id",
+     "type": "long"
+    }
+   ]
   },
   {
    "assembly": "Project.dll",
@@ -14537,7 +14720,16 @@
    "assembly": "Project.dll",
    "full_name": "Project.Api.NetherRequestEntity",
    "base_type": "System.Object",
-   "fields": []
+   "fields": [
+    {
+     "name": "m_nether_id",
+     "type": "long"
+    },
+    {
+     "name": "m_nether_map_id",
+     "type": "long"
+    }
+   ]
   },
   {
    "assembly": "Project.dll",
@@ -14691,6 +14883,10 @@
     {
      "name": "ErosionUp",
      "type": "int"
+    },
+    {
+     "name": "Mileage",
+     "type": "int"
     }
    ]
   },
@@ -14717,6 +14913,10 @@
     },
     {
      "name": "party_no",
+     "type": "int"
+    },
+    {
+     "name": "difficulty_level",
      "type": "int"
     },
     {
@@ -14857,6 +15057,10 @@
     {
      "name": "start_floor_level",
      "type": "int"
+    },
+    {
+     "name": "difficulty_level",
+     "type": "int"
     }
    ]
   },
@@ -14934,6 +15138,33 @@
     {
      "name": "t_nether_code",
      "type": "Project.Api.NetherCodeEntity"
+    },
+    {
+     "name": "grant_contents",
+     "type": "Project.Api.ContentEntity[]"
+    },
+    {
+     "name": "roulette",
+     "type": "Project.Api.NetherUpdateEventRouletteEntity"
+    }
+   ]
+  },
+  {
+   "assembly": "Project.dll",
+   "full_name": "Project.Api.NetherUpdateEventRouletteEntity",
+   "base_type": "System.Object",
+   "fields": [
+    {
+     "name": "is_success",
+     "type": "bool"
+    },
+    {
+     "name": "success_count",
+     "type": "int"
+    },
+    {
+     "name": "next_ratio",
+     "type": "int"
     }
    ]
   },
@@ -14986,6 +15217,14 @@
    "full_name": "Project.Api.NetherUpdateShopRequestEntity",
    "base_type": "System.Object",
    "fields": [
+    {
+     "name": "m_nether_id",
+     "type": "long"
+    },
+    {
+     "name": "m_nether_map_id",
+     "type": "long"
+    },
     {
      "name": "shop_item_amount",
      "type": "Project.Api.NetherShopItemAmountEntity[]"
@@ -21339,7 +21578,8 @@
    "EventBonusQuest": 106,
    "EventSpeedRunQuest": 107,
    "EventWorldRaidQuest": 108,
-   "Nether": 110,
+   "Nether1": 110,
+   "Nether2": 111,
    "Undefined": 99
   },
   "Project.Api.BattleSessionStatusType": {
@@ -21467,7 +21707,8 @@
    "Tavern": 5,
    "IdleExploration": 6,
    "SideStory": 7,
-   "EventBonusQuest": 8
+   "EventBonusQuest": 8,
+   "Nether2": 9
   },
   "Project.Master.CharacterPartyPosition": {
    "Front": 1,
@@ -21620,7 +21861,8 @@
    "None": 0,
    "ChapterQuest": 1,
    "ChapterQuestSequence": 2,
-   "TavernRegisteredCount": 3
+   "TavernRegisteredCount": 3,
+   "Nether1MaxClearedFloorLevel": 4
   },
   "Project.Master.FeatureLockType": {
    "None": 0,
@@ -21634,6 +21876,7 @@
    "Party": 8,
    "SideStory": 9,
    "TrainingCenter": 10,
+   "Nether2": 1012,
    "EventMining": 1001,
    "EventMutant": 1002,
    "EventStory": 1003,
@@ -21820,6 +22063,28 @@
    "Passion": 4,
    "Impact": 8
   },
+  "Project.Master.NetherCodeRarityLotteType": {
+   "Happening": 10
+  },
+  "Project.Master.NetherCodeType": {
+   "Normal": 1,
+   "Happening": 2
+  },
+  "Project.Master.NetherDifficultyType": {
+   "None": 0,
+   "Rank5EquipmentDropRate": 1,
+   "Rank6EquipmentDropRate": 2,
+   "EnemyParameter": 3,
+   "CodeLimit": 4,
+   "ErosionPoint": 5
+  },
+  "Project.Master.NetherEventConditionType": {
+   "None": 0,
+   "NetherGoldOver": 1,
+   "HasHappeningCode": 2,
+   "HasCode": 3,
+   "NetherKeyOver": 4
+  },
   "Project.Master.NetherFloorEventType": {
    "None": 0,
    "Heal": 1,
@@ -21829,7 +22094,17 @@
    "NetherGoldUsed": 5,
    "TreasureKeyUsed": 6,
    "AbyssCodeChanged": 7,
-   "Battle": 8
+   "Battle": 8,
+   "AddHappeningCode": 9,
+   "SubHappeningCode": 10,
+   "SubNetherGoldRatio": 11,
+   "SellCode": 12,
+   "LimitHp": 13,
+   "AddRandomCode": 14,
+   "ToRoulette": 15,
+   "ToDamageCheckBattle": 16,
+   "ToTimeAttackBattle": 17,
+   "ChangeRoute": 18
   },
   "Project.Master.NetherFloorSizeType": {
    "None": 0,
@@ -21846,7 +22121,22 @@
    "Recovery": 5,
    "Shop": 6,
    "Treasure": 7,
-   "Default": 8
+   "Default": 8,
+   "Roulette": 9,
+   "GreedAltar": 10
+  },
+  "Project.Master.NetherResearchEffectType": {
+   "MaxNetherCode": 1,
+   "ExtraDropRatio": 2,
+   "SpherePointRatio": 3,
+   "StartNetherGold": 4,
+   "LockReward": 10,
+   "MaxCodeReload": 11,
+   "RecoveryFloorLevel": 20
+  },
+  "Project.Master.NetherType": {
+   "Nether1": 1,
+   "Nether2": 2
   },
   "Project.Master.NovelReleaseType": {
    "None": 0,

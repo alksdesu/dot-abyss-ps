@@ -145,10 +145,11 @@ class ExportCommandTests(unittest.TestCase):
     def test_only_protocol_literal_names_are_exported(self):
         result = select_protocol_literals([
             "api/home", "api/home", "api/chapter/{0}", "api/home?token=private",
+            "api/nether?m_nether_id={0}&m_nether_map_id={1}",
             "x-olg-session", "x-olg-session: private", "private-signing-key",
             "application/x-msgpack", "login", "https://private.example/api/home",
         ])
-        self.assertEqual(result["routes"], ["api/chapter/{0}", "api/home"])
+        self.assertEqual(result["routes"], ["api/chapter/{0}", "api/home", "api/nether?m_nether_id={0}&m_nether_map_id={1}"])
         self.assertEqual(result["headers"], ["x-olg-session"])
         self.assertEqual(result["content_types"], ["application/x-msgpack"])
 

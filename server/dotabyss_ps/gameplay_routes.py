@@ -31,6 +31,20 @@ def route(method, fields, handler, *path_fields):
     return Route(method, frozenset(fields.split()), handler, path_fields)
 
 
+def query_arguments(path, method, parameters, routes):
+    matched = match_route(path, routes)
+    if matched is None or method != "GET":
+        return {}
+    _, entry, _ = matched
+    arguments = {}
+    for name in sorted(entry.fields - set(entry.path_fields)):
+        values = parameters.getlist(name)
+        if len(values) != 1 or not re.fullmatch(r"[0-9]{1,19}", values[0]):
+            raise GameplayError("Request query does not match the endpoint", 400, 4007)
+        arguments[name] = int(values[0])
+    return arguments
+
+
 def match_route(path, routes):
     if path in routes:
         return path, routes[path], []

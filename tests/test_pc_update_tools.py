@@ -1,5 +1,6 @@
 import hashlib
 import json
+import os
 import struct
 from pathlib import PureWindowsPath
 
@@ -76,6 +77,11 @@ def test_content_seeds_follow_the_cached_catalog_and_master(tmp_path):
     assert seeds[2] == {"source": "C:\\Users\\YourName\\Game\\DownloadCache\\feed.dat", "relative": "DownloadCache/feed.dat",
                         "sha256": hashlib.sha256(b"master").hexdigest()}
     assert catalog_hash == "abc123" and master == tmp_path / "DownloadCache/feed.dat"
+    for suffix, text in ((".bin", "older catalog"), (".hash", "older\n")):
+        kept = tmp_path / f"com.unity.addressables/-7{suffix}"
+        kept.write_text(text, encoding="ascii")
+        os.utime(kept, (1, 1))
+    assert content_seeds(tmp_path, previous) == (seeds, catalog_hash, master)
     (tmp_path / "DownloadCache/other.dat").write_text("second", encoding="ascii")
     with pytest.raises(PcClientError, match="exactly one"):
         content_seeds(tmp_path, previous)

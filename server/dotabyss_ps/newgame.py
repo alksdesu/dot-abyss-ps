@@ -9,7 +9,7 @@ from .gameplay_content import EQUIPMENT_LIMIT
 from .gameplay_records import OPTIONAL_ROW_FIELDS, validate_optional_records, identity_field
 from .release_manifest import load_manifest
 
-POLICY_VERSION = 6
+POLICY_VERSION = 7
 POLICY_VERSIONS = range(1, POLICY_VERSION + 1)
 SUPPORTED_CLIENTS = tuple(load_manifest()["supported_clients"])
 SUPPORTED_CLIENT = SUPPORTED_CLIENTS[0]
@@ -60,7 +60,7 @@ t_event_timed_parameters t_event_currencies t_event_boss_tickets t_event_battle_
 t_event_story_stages t_event_training_stages t_event_miner_quests t_event_disaster_quests
 t_event_commission_quests t_event_hunt_quests t_event_speedrun_quests t_event_box_gachas
 t_event_bonus_quests t_event_bonus_quest_stages t_coaching_quests t_recollection_quests
-t_tryout_quests t_nethers t_nether_items t_nether_lock_items t_nether_codes t_level_synchros
+t_tryout_quests t_nethers t_nether_last_parties t_nether_items t_nether_lock_items t_nether_codes t_level_synchros
 t_feature_locks t_feature_tips t_prologue_tutorials t_feature_tutorials t_novel_homes
 t_visitors t_payment_subscription_benefits t_vip_ranks t_configs t_payment_dmm_currencies
 t_payment_googleplay_currencies t_payment_appstore_currencies t_payment_currency_debts
@@ -99,6 +99,14 @@ ROW_FIELDS = {
 }
 # Per policy: the record tables it introduced and the row layouts it retired, so older saves still validate before migrating.
 RECORD_REVISIONS = {
+    7: {
+        "added": ("t_nether_last_parties",),
+        "retired": {
+            "t_nethers": {"long": "id user_id m_nether_id m_nether_map_id m_nether_map_floor_id",
+                          "int": "status floor_level floor_index max_floor_level max_cleared_floor_level continuance_floor_level code_reload erosion_point nether_gold treasure_key hidden_count strong_enemy_count used_ticket used_ticket_day latest_event_number",
+                          "long_ids": "m_nether_code_ids"},
+        },
+    },
     6: {
         "added": ("t_last_sortie_parties", "t_encounter_campaigns", "t_gacha_mileage_rewards", "t_gacha_exec_rights",
                   "t_free_currency_debts"),

@@ -132,6 +132,10 @@ def can_unlock_feature(game, identifier):
         elif kind == 3:
             if sum(staff_registered(game, character) for character in rows(game.state, "t_characters")) < target:
                 return False
+        elif kind == 4:
+            first = {row["id"] for row in game.catalog.rows("m_nethers") if row["type"] == 1}
+            if max((row["max_cleared_floor_level"] for row in rows(game.state, "t_nethers") if row["m_nether_id"] in first), default=0) < target:
+                return False
         else:
             raise GameplayError("Unsupported feature unlock condition", 501, 5010)
     return True

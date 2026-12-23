@@ -71,7 +71,7 @@ def call(context, route, body=None, *, expected=200, headers=None, method=None):
     route = route.removeprefix("/")
     method = method or GAMEPLAY_METHODS.get(route, "POST")
     response = context.client.request(method, "/" + route, headers=context.headers if headers is None else headers,
-                                      **({"json": body or {}} if method == "POST" else {}))
+                                      **({"json": body or {}} if method == "POST" else {"params": body}))
     assert response.status_code == expected, response.text[:1000]
     return response.json()["contents"]
 

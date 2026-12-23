@@ -86,8 +86,16 @@ def _single(folder: Path, pattern: str) -> Path:
     return found[0]
 
 
+def _newest(folder: Path, pattern: str) -> Path:
+    found = sorted(folder.glob(pattern), key=lambda path: path.stat().st_mtime_ns) if folder.is_dir() else []
+    if not found:
+        raise PcClientError(f"Expected a {pattern} in {folder}")
+    return found[-1]
+
+
 def content_seeds(profile: Path, previous: list[dict]) -> tuple[list[dict], str, Path]:
-    catalog = _single(profile / "com.unity.addressables", "*.bin")
+    # The client keeps the catalogs of earlier versions next to the current one.
+    catalog = _newest(profile / "com.unity.addressables", "*.bin")
     master = _single(profile / "DownloadCache", "*.dat")
     placeholder = previous[0]["source"].removesuffix(previous[0]["relative"].replace("/", "\\"))
     seeds = []

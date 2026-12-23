@@ -39,8 +39,8 @@ def test_return_retreat_and_clear_count_once_across_retries_and_restart(setup_ga
         assert retried.status_code == 200
         assert result_payload(retried.json()["contents"]) == result_payload(response)
     assert snapshot(context) == stable
-    call(context, "api/nether/cancel", {})
-    call(context, "api/nether/cancel", {})
+    call(context, "api/nether/cancel", {"m_nether_id": 1, "m_nether_map_id": 1})
+    call(context, "api/nether/cancel", {"m_nether_id": 1, "m_nether_map_id": 1})
     assert counter(context) == 1
 
 
@@ -51,7 +51,7 @@ def test_three_expeditions_complete_pass_task_and_grant_points_once(setup_gamepl
     for attempt in range(3):
         if attempt:
             call(context, "api/nether/start", {"m_nether_id": 1, "m_nether_map_id": 1, "party_no": 1,
-                                               "use_ticket": 1, "start_floor_level": 1})
+                                               "use_ticket": 1, "start_floor_level": 1, "difficulty_level": 0})
         call(context, "api/nether/result", RESULT)
         assert counter(context) == attempt + 1
     body = {"m_mission_pass_id": 202611}
@@ -72,11 +72,11 @@ def test_three_expeditions_complete_pass_task_and_grant_points_once(setup_gamepl
 def test_abort_without_result_does_not_create_a_completed_expedition(setup_gameplay):
     context = setup_gameplay
     unlock_nether(context)
-    call(context, "api/nether/cancel", {})
+    call(context, "api/nether/cancel", {"m_nether_id": 1, "m_nether_map_id": 1})
     assert counter(context) == 0
     start(context)
-    call(context, "api/nether/cancel", {})
-    call(context, "api/nether/cancel", {})
+    call(context, "api/nether/cancel", {"m_nether_id": 1, "m_nether_map_id": 1})
+    call(context, "api/nether/cancel", {"m_nether_id": 1, "m_nether_map_id": 1})
     assert counter(context) == 0
     stable = snapshot(context)
     call(context, "api/nether/result", RESULT, expected=409)

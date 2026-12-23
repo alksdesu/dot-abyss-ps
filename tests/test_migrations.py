@@ -471,3 +471,22 @@ def test_saves_mixing_both_record_contracts_are_refused(policy_5_save, damage):
         migrations.migrate_profile(context.store.path, "migrate-me", apply=True, target_policy=6)
     assert saved(context.store, profile) == before
     assert not (context.store.path.parent / "migration-backups").exists()
+
+
+def test_nether_records_gain_the_difficulty_fields(policy_5_save):
+    context = policy_5_save
+    profile = context.identity["user_id"]
+    migrations.migrate_profile(context.store.path, "migrate-me", apply=True, target_policy=6)
+    state = json.loads(saved(context.store, profile)["contents"])
+    legacy = {field: 0 for kinds in RECORD_REVISIONS[7]["retired"]["t_nethers"].values() for field in kinds.split()}
+    legacy.update(id=1, user_id=profile, m_nether_id=1, m_nether_map_id=1, status=1, floor_index=2, max_cleared_floor_level=40, m_nether_code_ids=[])
+    state["records"]["t_nethers"]["up"] = [legacy]
+    replace_state(context.store, profile, state)
+    result = migrations.migrate_profile(context.store.path, "migrate-me", apply=True, target_policy=7)
+    assert result["actions"] == [{"from_policy": 6, "to_policy": 7, "action": "add_nether_difficulty_records"}]
+    expected = copy.deepcopy(state)
+    expected["policy_version"] = 7
+    expected["records"]["t_nether_last_parties"] = {"up": [], "down": []}
+    expected["records"]["t_nethers"]["up"] = [{**legacy, "max_erosion_point": 100, "difficulty_level": 0, "max_cleared_difficulty_level": 0,
+                                               "last_code_lotte_rarity_type": 0, "last_code_lotte_category_type": 0, "roulette_success_count": 0}]
+    assert json.loads(saved(context.store, profile)["contents"]) == expected

@@ -34,7 +34,7 @@ def test_final_boss_code_choice_precedes_result_and_restart(setup_gameplay):
     assert snapshot(context) == stable
     mutate(context, lambda s, _: put(s, "t_items", {"m_item_id": 200002}, {"amount": 1}))
     previous = progress(context)["features"]["nether"]["data"]["run"]["id"]
-    call(context, "api/nether/start", {"m_nether_id": 1, "m_nether_map_id": 1, "party_no": 1, "use_ticket": 1, "start_floor_level": 1})
+    call(context, "api/nether/start", {"m_nether_id": 1, "m_nether_map_id": 1, "party_no": 1, "use_ticket": 1, "start_floor_level": 1, "difficulty_level": 0})
     assert progress(context)["features"]["nether"]["data"]["run"]["id"] > previous
 
 
@@ -47,7 +47,7 @@ def test_final_floor_skip_keeps_pending_codes_usable(setup_gameplay):
         put(s, "t_items", {"m_item_id": 200007}, {"amount": 1})
     mutate(context, prepare)
     call(context, "api/nether/skip", {"m_nether_id": 1, "m_nether_map_id": 1, "start_floor_level": level - 9,
-                                      "is_rare": 0, "party_no": 1, "lock_items": []})
+                                      "is_rare": 0, "party_no": 1, "lock_items": [], "difficulty_level": 0})
     assert nether(context)["floor_level"] == level
     assert nether(context)["status"] == 8
     clear_codes(context)
@@ -61,7 +61,7 @@ def test_completed_but_unclaimed_expedition_cannot_be_overwritten(setup_gameplay
     mutate(context, lambda s, _: put(s, "t_items", {"m_item_id": 200002}, {"amount": 1}))
     before = snapshot(context)
     call(context, "api/nether/start", {"m_nether_id": 1, "m_nether_map_id": 1, "party_no": 1,
-                                      "use_ticket": 1, "start_floor_level": 1}, expected=409)
+                                      "use_ticket": 1, "start_floor_level": 1, "difficulty_level": 0}, expected=409)
     assert snapshot(context) == before
 
 
@@ -106,7 +106,7 @@ def test_protected_capacity_counts_items_locked_by_earlier_continue(setup_gamepl
 def test_checkpoint_start_requires_recovery_sphere(setup_gameplay, unlock, expected):
     context = setup_gameplay
     start(context)
-    call(context, "api/nether/cancel", {})
+    call(context, "api/nether/cancel", {"m_nether_id": 1, "m_nether_map_id": 1})
     catalog = GameplayCatalog(context.tables, context.schema)
     sphere = catalog.get("m_nether_spheres", 30101)
     def prepare(s, p):
@@ -117,10 +117,10 @@ def test_checkpoint_start_requires_recovery_sphere(setup_gameplay, unlock, expec
                 "m_nether_id": 1, "m_nether_sphere_board_id": sphere["m_nether_sphere_board_id"],
                 "type": sphere["type"], "level": sphere["level"], "created_at": NOW.isoformat(), "updated_at": NOW.isoformat()}]
     mutate(context, prepare)
-    assert call(context, "api/nether")["t_nether_point"]["recovery_floor_level"] == (10 if unlock else 0)
+    assert call(context, "api/nether", {"m_nether_id": 1, "m_nether_map_id": 1})["t_nether_point"]["recovery_floor_level"] == (10 if unlock else 0)
     before = snapshot(context)
     call(context, "api/nether/start", {"m_nether_id": 1, "m_nether_map_id": 1, "party_no": 1,
-        "use_ticket": 1, "start_floor_level": 11}, expected=expected)
+        "use_ticket": 1, "start_floor_level": 11, "difficulty_level": 0}, expected=expected)
     if not unlock:
         assert snapshot(context) == before
     else:
@@ -139,5 +139,5 @@ def test_shop_late_invalid_item_rolls_back_earlier_purchase(setup_gameplay):
     mutate(context, lambda s, _: s["records"]["t_nethers"]["up"][0].update(nether_gold=100000))
     entry = {"m_nether_floor_shop_content_id": item["id"], "amount": 1}
     before = snapshot(context)
-    call(context, "api/nether/update-shop", {"shop_item_amount": [entry, entry]}, expected=400)
+    call(context, "api/nether/update-shop", {"m_nether_id": 1, "m_nether_map_id": 1, "shop_item_amount": [entry, entry]}, expected=400)
     assert snapshot(context) == before

@@ -8,6 +8,7 @@ from dotabyss_ps.gameplay import Gameplay
 from dotabyss_ps.gameplay_access import feature_available, reconcile_feature_rewards, staff_registered
 from dotabyss_ps.gameplay_catalog import GameplayCatalog, GameplayError
 from dotabyss_ps.gameplay_main_repeat import skipped_result
+from dotabyss_ps.gameplay_nether_state import ensure
 from dotabyss_ps.gameplay_records import find, grant, put, rows
 from dotabyss_ps.gameplay_research import ensure_tutorial_supplies
 from dotabyss_ps.gameplay_rules import load_rules
@@ -38,8 +39,8 @@ def amount(game, item):
 
 
 @pytest.mark.parametrize("path,method,body", [
-    ("api/nether", "GET", {}),
-    ("api/nether/start", "POST", {"m_nether_id": 1, "m_nether_map_id": 1, "party_no": 1, "use_ticket": 0, "start_floor_level": 0}),
+    ("api/nether", "GET", {"m_nether_id": 1, "m_nether_map_id": 1}),
+    ("api/nether/start", "POST", {"m_nether_id": 1, "m_nether_map_id": 1, "party_no": 1, "use_ticket": 0, "start_floor_level": 0, "difficulty_level": 0}),
     ("api/nether-mission/list", "GET", {}),
     ("api/nether-mission/reward/receive", "POST", {"m_mission_ids": [93000001]}),
     ("api/nether/upgrade-sphere", "POST", {"m_nether_id": 1, "m_nether_map_id": 1, "m_nether_sphere_board_id": 10, "m_nether_sphere_id": 10011, "current_level": 0}),
@@ -107,12 +108,12 @@ def test_union_resume_settlement_and_exit_remain_available_after_manual_lock(gam
 def test_existing_nether_can_be_viewed_and_returned_after_manual_lock(game):
     unlocked(game, 5)
     game.execute("api/nether/start", "POST", {"m_nether_id": 1, "m_nether_map_id": 1, "party_no": 1,
-                                               "use_ticket": 0, "start_floor_level": 0})
+                                               "use_ticket": 0, "start_floor_level": 0, "difficulty_level": 0})
     unlocked(game, 5, False)
-    assert game.execute("api/nether", "GET", {})["party_detail"]
+    assert game.execute("api/nether", "GET", {"m_nether_id": 1, "m_nether_map_id": 1})["party_detail"]
     game.execute("api/nether/result", "POST", {"m_nether_id": 1, "m_nether_map_id": 1, "use_item_flag": 0})
     assert game.progress["features"]["nether"]["data"]["run"]["settled"]
-    game.execute("api/nether/cancel", "POST", {})
+    game.execute("api/nether/cancel", "POST", {"m_nether_id": 1, "m_nether_map_id": 1})
 
 
 def test_side_story_active_battle_settles_after_manual_lock(game):
@@ -312,3 +313,16 @@ def test_legacy_reward_failure_rolls_back_save(setup_gameplay, monkeypatch):
     monkeypatch.setattr(access, "deliver", fail)
     call(context, "api/user", expected=409)
     assert snapshot(context) == before
+
+
+def test_the_second_nether_waits_for_the_floors_of_the_first(game):
+    condition = next(row for row in game.catalog.rows("m_feature_lock_conditions") if row["condition_type"] == 4)
+    lock = condition["m_feature_lock_id"]
+    chapter = next(row for row in game.catalog.rows("m_feature_lock_conditions") if row["m_feature_lock_id"] == lock and row["condition_type"] == 1)
+    game.catalog.tables["m_feature_lock_conditions"].pop(chapter["id"])
+    assert not can_unlock_feature(game, lock)
+    record = ensure(game)
+    record["max_cleared_floor_level"] = condition["condition_param"] - 1
+    assert not can_unlock_feature(game, lock)
+    record["max_cleared_floor_level"] = condition["condition_param"]
+    assert can_unlock_feature(game, lock)

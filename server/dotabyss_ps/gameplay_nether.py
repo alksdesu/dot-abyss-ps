@@ -20,8 +20,14 @@ from .gameplay_nether_state import POINT_FIELDS, clear_items, day, ensure, entry
 from .gameplay_access import require_feature
 
 
+def all_nethers(game, body):
+    ensure(game)
+    return {}
+
+
 @frozen_nether
 def listing(game, body):
+    record(game, body["m_nether_id"], body["m_nether_map_id"])
     data = state(game)
     if data["run"] is None or data["run"]["settled"]:
         require_feature(game, 5)
@@ -62,6 +68,7 @@ def start(game, body):
     if battle_state(game)["active"] is not None:
         raise GameplayError("Another battle is already active")
     party_no = number(body["party_no"], 1, 10)
+    number(body["difficulty_level"], 0, 1000)
     party = snapshot_party(game, party_no)
     starting = number(body["start_floor_level"], 0, selected["max_floor_num"])
     starting = max(1, starting + 1 if starting % 10 == 0 else starting)
@@ -183,7 +190,7 @@ def continue_run(game, body):
 
 @frozen_nether
 def cancel(game, body):
-    data, current = state(game), ensure(game)
+    data, current = state(game), record(game, body["m_nether_id"], body["m_nether_map_id"])
     active = battle_state(game)["active"]
     if active is not None and active["kind"] == "nether":
         battle_state(game)["active"] = None
@@ -253,6 +260,7 @@ def skip(game, body):
     current = record(game, body["m_nether_id"], body["m_nether_map_id"])
     data = run(game)
     starting = number(body["start_floor_level"], 0, 150)
+    number(body["difficulty_level"], 0, 1000)
     if starting not in (current["floor_level"], current["floor_level"] + 1):
         raise GameplayError("Nether skip start does not match the current floor")
     if current["status"] not in (2, 3) or battle_state(game)["active"] is not None or current["m_nether_code_ids"]:
@@ -283,21 +291,22 @@ def skip(game, body):
 
 
 NETHER_ROUTES = {
-    "api/nether": route("GET", "", listing),
-    "api/nether/start": route("POST", "m_nether_id m_nether_map_id party_no use_ticket start_floor_level", start),
+    "api/nether/all": route("GET", "", all_nethers),
+    "api/nether": route("GET", "m_nether_id m_nether_map_id", listing),
+    "api/nether/start": route("POST", "m_nether_id m_nether_map_id party_no use_ticket start_floor_level difficulty_level", start),
     "api/nether/update": route("POST", "m_nether_id m_nether_map_id floor_level floor_index", update),
     "api/nether/start-battle": route("POST", "m_nether_id m_nether_map_id floor_level floor_index", start_battle),
     "api/nether/clear-battle": route("POST", "m_nether_id m_nether_map_id floor_level floor_index character_hps stage_results", clear_battle),
     "api/nether/close-battle": route("POST", "m_nether_id m_nether_map_id floor_level floor_index", close_battle),
     "api/nether/update-event": route("POST", "m_nether_id m_nether_map_id floor_level floor_index select_number m_nether_code_id", update_event),
-    "api/nether/update-shop": route("POST", "shop_item_amount", update_shop),
+    "api/nether/update-shop": route("POST", "m_nether_id m_nether_map_id shop_item_amount", update_shop),
     "api/nether/fix-code": route("POST", "m_nether_id m_nether_map_id m_nether_code_id remove_m_nether_code_id", fix_code),
-    "api/nether/reload-code": route("POST", "", reload_code),
+    "api/nether/reload-code": route("POST", "m_nether_id m_nether_map_id", reload_code),
     "api/nether/upgrade-sphere": route("POST", "m_nether_id m_nether_map_id m_nether_sphere_board_id m_nether_sphere_id current_level", upgrade_sphere),
     "api/nether/continue": route("POST", "m_nether_id m_nether_map_id floor_level use_ticket lock_items", continue_run),
     "api/nether/result": route("POST", "m_nether_id m_nether_map_id use_item_flag", result),
-    "api/nether/cancel": route("POST", "", cancel),
-    "api/nether/skip": route("POST", "m_nether_id m_nether_map_id start_floor_level is_rare party_no lock_items", skip),
+    "api/nether/cancel": route("POST", "m_nether_id m_nether_map_id", cancel),
+    "api/nether/skip": route("POST", "m_nether_id m_nether_map_id start_floor_level is_rare party_no lock_items difficulty_level", skip),
     "api/nether-mission/list": route("GET", "", mission_list),
     "api/nether-mission/reward/receive": route("POST", "m_mission_ids", mission_receive),
 }

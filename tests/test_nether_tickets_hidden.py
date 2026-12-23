@@ -16,7 +16,7 @@ from test_nether_growth import game_with_party
 def enter(game, tickets):
     put(game.state, "t_items", {"m_item_id": 200002}, {"amount": 100})
     put(game.state, "t_items", {"m_item_id": 200007}, {"amount": 10})
-    request = {"m_nether_id": 1, "m_nether_map_id": 1, "party_no": 1, "use_ticket": tickets, "start_floor_level": 0}
+    request = {"m_nether_id": 1, "m_nether_map_id": 1, "party_no": 1, "use_ticket": tickets, "start_floor_level": 0, "difficulty_level": 0}
     game.execute("api/nether/start", "POST", request, "start-once")
     before = copy.deepcopy([game.state, game.progress])
     game.execute("api/nether/start", "POST", request, "start-once")
@@ -25,7 +25,7 @@ def enter(game, tickets):
 
 def skip_segment(game):
     execute(game, "nether/skip", {"m_nether_id": 1, "m_nether_map_id": 1,
-            "start_floor_level": ensure(game)["floor_level"], "is_rare": 0, "party_no": 1, "lock_items": []})
+            "start_floor_level": ensure(game)["floor_level"], "is_rare": 0, "party_no": 1, "lock_items": [], "difficulty_level": 0})
     choose_codes(game)
 
 
@@ -101,7 +101,7 @@ def test_secret_floor_reveals_by_erosion_and_counts_once_after_restore(reward_ga
         execute(game, "nether/update", coordinates(floor))
     assert [game.state, game.progress] == before and floor["is_hidden"] == 1
     current["erosion_point"] = restriction["restrict_param_1"]
-    listed = execute(game, "nether")
+    listed = game.execute("api/nether", "GET", {"m_nether_id": 1, "m_nether_map_id": 1})
     revealed = next(row for row in listed["t_nether_map_floors"] if coordinates(row) == coordinates(floor))
     assert revealed["is_hidden"] == 0
     restored = json.loads(json.dumps([game.state, game.progress]))

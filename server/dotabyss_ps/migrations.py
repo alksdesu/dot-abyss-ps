@@ -12,9 +12,10 @@ from pathlib import Path
 from .newgame import (POLICY_VERSION, POLICY_VERSIONS, PROLOGUE_COMPLETED, RECORD_REVISIONS, SUPPORTED_CLIENTS, NewGameError,
                       dormant_exploration_values, dormant_tavern_values, validate_saved_state)
 from .protocol import decode_json, validate_data
+from .gameplay_nether_state import MAX_EROSION, NETHER_PROGRESS_FIELDS
 from .plan_migration import load_plan_steps, migrate_plan_progress
 
-TARGET_POLICY_VERSION = 6
+TARGET_POLICY_VERSION = 7
 TARGET_POLICIES = tuple(POLICY_VERSIONS)[1:]
 
 
@@ -83,8 +84,18 @@ def _add_sortie_and_mileage_records(state: dict, profile_id: int, context=None) 
     return "add_sortie_party_and_mileage_records"
 
 
+def _add_nether_difficulty(state: dict, profile_id: int, context=None) -> str:
+    records = state["records"]
+    for name in RECORD_REVISIONS[7]["added"]:
+        records[name] = {"up": [], "down": []}
+    for row in records["t_nethers"]["up"]:
+        row.update({field: 0 for field in NETHER_PROGRESS_FIELDS}, max_erosion_point=MAX_EROSION)
+    return "add_nether_difficulty_records"
+
+
 MIGRATION_STEPS = {(1, 2): _add_prologue, (2, 3): _add_tavern, (3, 4): _add_idle_exploration,
-                   (4, 5): _correct_plan_progress, (5, 6): _add_sortie_and_mileage_records}
+                   (4, 5): _correct_plan_progress, (5, 6): _add_sortie_and_mileage_records,
+                   (6, 7): _add_nether_difficulty}
 
 
 def _candidate(row: sqlite3.Row, profile_id: int, target_policy: int, context=None) -> tuple[dict, list[dict], int]:

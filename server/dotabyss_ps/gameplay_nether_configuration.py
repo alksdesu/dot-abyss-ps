@@ -29,6 +29,22 @@ def capture_configuration(game):
     return result
 
 
+def complete_layout(tables, catalog):
+    # An expedition begun under an earlier client lacks the tables and columns a newer one added.
+    for name in NETHER_TABLES.intersection(catalog.tables) - set(tables):
+        tables[name] = catalog.rows(name)
+    for name, values in tables.items():
+        source = catalog.rows(name) if name in catalog.tables else []
+        if not source or not isinstance(values, list):
+            continue
+        current = {row["id"]: row for row in source}
+        blank = {field: type(value)() for field, value in source[0].items()}
+        for row in values:
+            if isinstance(row, dict) and set(row) < set(blank):
+                known = current.get(row.get("id"), blank)
+                row.update({field: known[field] for field in set(blank) - set(row)})
+
+
 def validate_configuration(configuration, catalog=None):
     if not isinstance(configuration, dict) or set(configuration) != {"version", "rules", "master"} or type(configuration["version"]) is not int or configuration["version"] != 1:
         raise GameplayError("Stored Nether configuration is invalid")
@@ -50,6 +66,8 @@ def validate_configuration(configuration, catalog=None):
         raise GameplayError("Stored Nether master snapshot cannot be decoded") from error
     if not isinstance(tables, dict) or set(tables) - NETHER_TABLES or not {"m_nethers", "m_nether_maps"} <= set(tables):
         raise GameplayError("Stored Nether master tables are invalid")
+    if catalog is not None:
+        complete_layout(tables, catalog)
     if catalog is not None and set(tables) != NETHER_TABLES.intersection(catalog.tables):
         raise GameplayError("Stored Nether master snapshot is incomplete")
     indexed = {}

@@ -11,6 +11,9 @@ from .gameplay_records import find, put, rows
 
 POINT_FIELDS = ("sphere_skill_point", "sphere_attack_point", "sphere_erosion_resist_point", "sphere_erosion_up_point")
 ACTIVE_STATUSES = (2, 3, 5, 6)
+MAX_EROSION = 100
+NETHER_PROGRESS_FIELDS = ("difficulty_level", "max_cleared_difficulty_level", "last_code_lotte_rarity_type",
+                          "last_code_lotte_category_type", "roulette_success_count")
 
 
 def state(game):
@@ -73,8 +76,8 @@ def ensure(game):
         return existing
     values = {key: 0 for key in ("m_nether_map_floor_id", "floor_level", "max_floor_level", "max_cleared_floor_level",
               "continuance_floor_level", "code_reload", "erosion_point", "nether_gold", "treasure_key",
-              "hidden_count", "strong_enemy_count", "used_ticket_day", "latest_event_number")}
-    values.update(status=1, m_nether_map_id=selected["id"], floor_index=2, used_ticket=1, m_nether_code_ids=[])
+              "hidden_count", "strong_enemy_count", "used_ticket_day", "latest_event_number", *NETHER_PROGRESS_FIELDS)}
+    values.update(status=1, max_erosion_point=MAX_EROSION, m_nether_map_id=selected["id"], floor_index=2, used_ticket=1, m_nether_code_ids=[])
     return put(game.state, "t_nethers", {"m_nether_id": definition["id"]}, values, game.user_id)
 
 

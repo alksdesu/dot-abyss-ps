@@ -48,7 +48,7 @@ def test_update_event_notifies_opened_secret_and_then_returns_null(reward_game):
     response = execute(game, "nether/update-event", request)
     assert response["t_nether_map_floor"] == secret and secret["is_hidden"] == 0
     assert execute(game, "nether/update-event", request)["t_nether_map_floor"] is None
-    listed = execute(game, "nether")
+    listed = game.execute("api/nether", "GET", {"m_nether_id": 1, "m_nether_map_id": 1})
     assert next(row for row in listed["t_nether_map_floors"] if coordinates(row) == coordinates(secret))["is_hidden"] == 0
 
 

@@ -18,7 +18,8 @@ from .storage import GameStateError, Store
 from .masterdata import MasterCatalog, MasterDataError
 from .localstate import LocalState, STATE_ROUTES
 from .newgame import NewGameError
-from .gameplay import GAMEPLAY_METHODS, BLOCKED_ROUTES, is_gameplay_path
+from .gameplay import EXTRA_ROUTES, GAMEPLAY_METHODS, BLOCKED_ROUTES, is_gameplay_path
+from .gameplay_routes import query_arguments
 from .gameplay_catalog import GameplayError
 from .assets import AssetCatalog, AssetDataError, MissingAssetError, safe_relative
 from .admin_routes import install_admin
@@ -376,6 +377,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if not session or not api_token:
                 raise RequestFailure(401, 4010, "A valid local session and API token are required")
             try:
+                body = body or query_arguments(path, request.method, request.query_params, EXTRA_ROUTES)
                 contents, runtime = local_state.gameplay(path, request.method, identity["user_id"], body, request.headers.get("x-request-id", ""))
             except GameplayError as exc:
                 raise RequestFailure(exc.status, exc.code, str(exc)) from exc

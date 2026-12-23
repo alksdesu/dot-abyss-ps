@@ -68,7 +68,7 @@ def test_single_save_completes_all_150_floors_and_enters_again(reward_game):
     execute(game, "party/exploration/edit", party_body())
     put(game.state, "t_items", {"m_item_id": 200002}, {"amount": 100})
     execute(game, "nether/start", {"m_nether_id": 1, "m_nether_map_id": 1, "party_no": 1,
-                                  "use_ticket": 1, "start_floor_level": 1})
+                                  "use_ticket": 1, "start_floor_level": 1, "difficulty_level": 0})
     counts = Counter()
     for level in range(1, 151):
         current, expedition = ensure(game), run(game)
@@ -92,7 +92,7 @@ def test_single_save_completes_all_150_floors_and_enters_again(reward_game):
         elif kind == 6:
             item = next(row for row in game.catalog.rows("m_nether_floor_shop_contents")
                         if row["m_nether_floor_shop_id"] == floor["extend_id"] and row["content_type"] != 160)
-            execute(game, "nether/update-shop", {"shop_item_amount": [{"m_nether_floor_shop_content_id": item["id"], "amount": 1}]})
+            execute(game, "nether/update-shop", {"m_nether_id": 1, "m_nether_map_id": 1, "shop_item_amount": [{"m_nether_floor_shop_content_id": item["id"], "amount": 1}]})
         if floor_key(floor) not in expedition["resolved"]:
             win_battle(game, floor)
         assert expedition["cleared_count"] == level
@@ -124,6 +124,6 @@ def test_single_save_completes_all_150_floors_and_enters_again(reward_game):
     assert execute(game, "nether/result", request)["result_rewards"] == result["result_rewards"]
     assert [game.state, game.progress] == prior
     execute(game, "nether/start", {"m_nether_id": 1, "m_nether_map_id": 1, "party_no": 1,
-                                  "use_ticket": 1, "start_floor_level": 1})
+                                  "use_ticket": 1, "start_floor_level": 1, "difficulty_level": 0})
     assert run(game)["id"] == 2 and not run(game)["resolved"]
     assert ensure(game)["max_cleared_floor_level"] == 150

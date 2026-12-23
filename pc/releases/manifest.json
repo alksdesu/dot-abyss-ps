@@ -1,11 +1,11 @@
 {
   "format_version": 1,
-  "default_release": "pc-1.19.1-11fe8daf",
+  "default_release": "pc-1.20.2-8548ade6",
   "releases": {
-    "pc-1.19.1-11fe8daf": {
+    "pc-1.20.2-8548ade6": {
       "build": {
-        "release": "pc-1.19.1-11fe8daf",
-        "application_version": "1.19.1",
+        "release": "pc-1.20.2-8548ade6",
+        "application_version": "1.20.2",
         "launcher_product_id": "dotabyss_x_cl",
         "executable": "ドットアビスX.exe",
         "app_info": "ドットアビスX_Data/app.info",
@@ -15,37 +15,37 @@
         },
         "source_fingerprints": {
           "baselib.dll": "d393eeab49a372ef543dbeeeb3d08cff10706ae4725c45462c288c4abfb21be2",
-          "GameAssembly.dll": "db6b86e8329d5da0c0f3eaa2b5bbd06817f39c4d726ffb5e886e30e3effe8163",
+          "GameAssembly.dll": "15927207ef4d5a0a847b29c745dda92fd6d8f0196597ed9e982ff73e174dacf2",
           "UnityCrashHandler64.exe": "dc98e87494092420ac7ad6b1d3af0a539ac38e4307b76968b22434b20f57035b",
           "UnityPlayer.dll": "d935627d3ac843293f1c51ee9d85538191f0cb98def4271c1a29302b52a021d4",
           "ドットアビスX.exe": "5251500b8a5069c59a1e66ee89f476ea169a395f465311efbdb5b406b775a1b8",
           "D3D12/D3D12Core.dll": "625bd40005b1c3708695d5256ecf230d278e6b8edba5a88af70f3d91324f3052",
           "ドットアビスX_Data/app.info": "ee7fbbf3858293da770995132aef65e61a971ab975f89c877b4580c9881c747b",
-          "ドットアビスX_Data/boot.config": "b02916b8feb0301db48aee33aaedfaec277c73b1dea3d975226678f0d145c403",
-          "ドットアビスX_Data/globalgamemanagers": "b7514b12928e1e6f57a6cba424f42e4cd257cc05213d2b72d2dccc98ff709ecb",
-          "ドットアビスX_Data/globalgamemanagers.assets": "3a216c532716f9ffdab67900d1b96502058dd4437e9aaf5cf57aeb2904207c31",
+          "ドットアビスX_Data/boot.config": "1e1eaa87d44edf2056361ca84884c02eee1eb9d62bc23a04afccecf87b016844",
+          "ドットアビスX_Data/globalgamemanagers": "1616ccc74867cefc409fee64c6649e371ceb7fc94a9a55360f07cc3a43bd25ea",
+          "ドットアビスX_Data/globalgamemanagers.assets": "0337041c61802d9d773d378c45b389d345181b553ea71d8cbae59b8a6b887b93",
           "ドットアビスX_Data/globalgamemanagers.assets.resS": "662587a856f69262a5f9503e1e48b478ec934e2769c8c6762de7886f8dd85734",
-          "ドットアビスX_Data/level0": "773b2378aa2dfa10c849e1d889cd001c5a9bcc01b029cb59874dbadea53461df",
-          "ドットアビスX_Data/level1": "17c1731bd4fc6157b0d144c4663103edcb00e06afd7281a63da6f13cd6eddc1d",
-          "ドットアビスX_Data/level2": "84589bed4e0fdf5606bd3785a3a7b4804ac9a3befcaa28f86be1fce2c8dbac8c",
-          "ドットアビスX_Data/level3": "bd72431a1e601ecf5f1a78bc037820611707d62334498182e10bc459917b87a4",
-          "ドットアビスX_Data/level4": "0665a27252d2831152ace42ab3dfdb06389cda0ce17d8bb7b0edfa52492d5a5f",
-          "ドットアビスX_Data/resources.assets": "f8990b27d643246972133bd9ee2e20d0034400a211d0ffba1519ae00cf45856e",
-          "ドットアビスX_Data/resources.assets.resS": "28e182e98233558b7d7090e65e35feaa16c625948c783cb5cd51f4ba04ecd6d7",
+          "ドットアビスX_Data/level0": "1bac2be14e6dea87966ad848039fe916aee4a025ee0578cf4b3589e4f66a9d34",
+          "ドットアビスX_Data/level1": "3e303df1cb7e5a9186e4d5680a5663507f2cdbff63f9310240d1cf31bac52bbc",
+          "ドットアビスX_Data/level2": "589bd213777cdc9d10a0dae1fd45eba9edefb70f076b9988b0e81c41718e159b",
+          "ドットアビスX_Data/level3": "09875688e0c6409cc74adf62e0052f751a991e16c0f181e32ae14fd6f278d090",
+          "ドットアビスX_Data/level4": "6f045869255bf3938e9ab7500d00d8d5787db64e59072f413d3263b48874bc81",
+          "ドットアビスX_Data/resources.assets": "566c8d07495bb17d9c4736f29294174feb1e8ffe636cb3f54716ae3025826dab",
+          "ドットアビスX_Data/resources.assets.resS": "5c3df64773e75500e8bae39f2812fb9d8220856e854ee7cfe250c039037c350f",
           "ドットアビスX_Data/RuntimeInitializeOnLoads.json": "318383ac4afda29328216700efd73300e697550cd4661bd80d23d72f62209982",
-          "ドットアビスX_Data/ScriptingAssemblies.json": "e3f4632eb26ca8c51003b41d8641597573a0c3b3bcb55712a4259940abcac9f8",
-          "ドットアビスX_Data/sharedassets0.assets": "06da7e53179b8ccde8e7f74fb6d9592123e8e1907d51c52fac1a19c3275169d9",
-          "ドットアビスX_Data/sharedassets1.assets": "caff1032fe347138da680d8dd62734ab62531fa24eff381cc08a058febf884d9",
-          "ドットアビスX_Data/sharedassets2.assets": "30033cbfb84ec2bff4768aa8f7f24cd66f304d73a13169b8d4856aab9b3af724",
-          "ドットアビスX_Data/sharedassets3.assets": "a031275cbde5105f3aab28cb30b9a02a0944347e367e503536a30012d3556f9c",
-          "ドットアビスX_Data/sharedassets4.assets": "7d9db06d9bdee8a48e4b497377e48363615d24f91732b1eae964006248a820da",
+          "ドットアビスX_Data/ScriptingAssemblies.json": "751a4f5b94bb49a5e99895b7ea004543e06519890f0847f85f1ad0aa24569f0c",
+          "ドットアビスX_Data/sharedassets0.assets": "fd08bea8513e5a22eaa18e07899ba2def88a2639b2a073375553ebc95ec18233",
+          "ドットアビスX_Data/sharedassets1.assets": "fbeba57c926cd42edc409a8804e3c8aecadaee661f803a2e44560678ef661303",
+          "ドットアビスX_Data/sharedassets2.assets": "96dac8748b20439a696bd44fea6b07096faec77dd3582d6c0932501a55ffa423",
+          "ドットアビスX_Data/sharedassets3.assets": "713d1ec4990553f1a237f3196275a167f5cc5d0d804627291393c5149d08d714",
+          "ドットアビスX_Data/sharedassets4.assets": "abec6e25694c4c38f6469492880199675041d6877588591ae6bbc12dd84aefe2",
           "ドットアビスX_Data/sharedassets4.assets.resS": "8fd5aa559be0f1225793f87f45529657a36e5b8e31636ab18e965aa128ca246a",
           "ドットアビスX_Data/Plugins/no_plugins_were_generated.txt": "1e74a17681a2a73f1af10c8bd74426d22d842966d147f81da30bc9200cfd4e6b",
           "ドットアビスX_Data/Resources/unity default resources": "0f926eca5a119ba2c41320348b29b8ddf4d59242cdf43d40a4c77f3044eecf8f",
           "ドットアビスX_Data/Resources/unity_builtin_extra": "766ecf3b1a2cdd6173e2fafa45cb1adcc1752a6cfa0e9cb653491660d4ff06e0",
           "ドットアビスX_Data/StreamingAssets/google-services-desktop.json": "38c338f9b94143cabb13e01e780a55d426baef8761f37f28967c984e1052ac20",
           "ドットアビスX_Data/StreamingAssets/UnityServicesProjectConfiguration.json": "84c39e622f2702cd45cf50ff5cd1242389b1bdf02520acad3ea4e3ac14f778f4",
-          "ドットアビスX_Data/il2cpp_data/Metadata/global-metadata.dat": "11fe8dafe7194aa413ad02383ecf3f8203183c81e6cfc1041e67db273a1a56a6",
+          "ドットアビスX_Data/il2cpp_data/Metadata/global-metadata.dat": "8548ade61a557c7350302782293f455bc6fdb92a2c6f5360084dbd19f69e128e",
           "ドットアビスX_Data/il2cpp_data/Resources/mscorlib.dll-resources.dat": "c5baa176a5b72cd545266340e42102d393a5e43d38c95796bc828918bb95277f",
           "ドットアビスX_Data/il2cpp_data/Resources/Newtonsoft.Json.dll-resources.dat": "531de49e73ddea25554c9f656f54da2a665946f3fec57048e0cfe3b9e49b03f8",
           "ドットアビスX_Data/il2cpp_data/Resources/System.Collections.Immutable.dll-resources.dat": "6fcf90f3020066640061632210960ceec731265abb922315da893978e37c4e72",
@@ -58,12 +58,13 @@
           "ドットアビスX_Data/Plugins/x86_64/FirebaseCppApp-13_9_0.dll": "b38ef7b85c4ad64a1910ef59c6371e4bd7c4ceeb239c4b4ce982467619feeedd",
           "ドットアビスX_Data/Plugins/x86_64/FirebaseCppMessaging.dll": "88af894044e09bf8fb7ac45a2aa4c1d458fc3f56e5c3d5ba51dcf86b23b3e8a3",
           "ドットアビスX_Data/Plugins/x86_64/Live2DCubismCore.dll": "c4599835b0349fcae774cedc6dbd0057743fa503d4cc0af8f9022ca3dd845634",
+          "ドットアビスX_Data/Plugins/x86_64/noa_debugger_memory_watcher.dll": "9656c04c34705de49689f12628c5fbc6aa5abedf07248450dbd90feaafee358c",
           "ドットアビスX_Data/StreamingAssets/CriStreamingData/abyss_pv_halfaniv_logo.usmfa1d504d4ce44613d8345bbfa914ea0d": "c45591a50e1940659ffcf08630481c6be462800cc5b7f6d415d8a98007b66d4e",
           "ドットアビスX_Data/StreamingAssets/CriStreamingData/abyss_pv_release.usm0752992b3f0733406c48a417e3b73583": "33bbc71b39deba9b4e14c99178a2bda6866a3d90bf48b65ab139499220627042"
         },
         "settings": {
           "path": "ドットアビスX_Data/globalgamemanagers",
-          "sha256": "b7514b12928e1e6f57a6cba424f42e4cd257cc05213d2b72d2dccc98ff709ecb",
+          "sha256": "1616ccc74867cefc409fee64c6649e371ceb7fc94a9a55360f07cc3a43bd25ea",
           "string_changes": [
             {
               "field": "companyName",
@@ -89,37 +90,37 @@
         },
         "prepared_fingerprints": {
           "baselib.dll": "d393eeab49a372ef543dbeeeb3d08cff10706ae4725c45462c288c4abfb21be2",
-          "GameAssembly.dll": "db6b86e8329d5da0c0f3eaa2b5bbd06817f39c4d726ffb5e886e30e3effe8163",
+          "GameAssembly.dll": "15927207ef4d5a0a847b29c745dda92fd6d8f0196597ed9e982ff73e174dacf2",
           "UnityCrashHandler64.exe": "dc98e87494092420ac7ad6b1d3af0a539ac38e4307b76968b22434b20f57035b",
           "UnityPlayer.dll": "d935627d3ac843293f1c51ee9d85538191f0cb98def4271c1a29302b52a021d4",
           "ドットアビスX.exe": "5251500b8a5069c59a1e66ee89f476ea169a395f465311efbdb5b406b775a1b8",
           "D3D12/D3D12Core.dll": "625bd40005b1c3708695d5256ecf230d278e6b8edba5a88af70f3d91324f3052",
           "ドットアビスX_Data/app.info": "61a856b5be4c9673c492a1993d37f3bea08132b1c6bcf32b1a4c1b033a15196d",
-          "ドットアビスX_Data/boot.config": "b02916b8feb0301db48aee33aaedfaec277c73b1dea3d975226678f0d145c403",
-          "ドットアビスX_Data/globalgamemanagers": "1152792be6637443b3c8adf434a1776d11f3ab13856d6ffbee23e7af6f3605f9",
-          "ドットアビスX_Data/globalgamemanagers.assets": "3a216c532716f9ffdab67900d1b96502058dd4437e9aaf5cf57aeb2904207c31",
+          "ドットアビスX_Data/boot.config": "1e1eaa87d44edf2056361ca84884c02eee1eb9d62bc23a04afccecf87b016844",
+          "ドットアビスX_Data/globalgamemanagers": "922f3089c061d15c65e55a0f89568eec09e140c9a28ed14cd77051a0683b6908",
+          "ドットアビスX_Data/globalgamemanagers.assets": "0337041c61802d9d773d378c45b389d345181b553ea71d8cbae59b8a6b887b93",
           "ドットアビスX_Data/globalgamemanagers.assets.resS": "662587a856f69262a5f9503e1e48b478ec934e2769c8c6762de7886f8dd85734",
-          "ドットアビスX_Data/level0": "773b2378aa2dfa10c849e1d889cd001c5a9bcc01b029cb59874dbadea53461df",
-          "ドットアビスX_Data/level1": "17c1731bd4fc6157b0d144c4663103edcb00e06afd7281a63da6f13cd6eddc1d",
-          "ドットアビスX_Data/level2": "84589bed4e0fdf5606bd3785a3a7b4804ac9a3befcaa28f86be1fce2c8dbac8c",
-          "ドットアビスX_Data/level3": "bd72431a1e601ecf5f1a78bc037820611707d62334498182e10bc459917b87a4",
-          "ドットアビスX_Data/level4": "0665a27252d2831152ace42ab3dfdb06389cda0ce17d8bb7b0edfa52492d5a5f",
-          "ドットアビスX_Data/resources.assets": "f8990b27d643246972133bd9ee2e20d0034400a211d0ffba1519ae00cf45856e",
-          "ドットアビスX_Data/resources.assets.resS": "28e182e98233558b7d7090e65e35feaa16c625948c783cb5cd51f4ba04ecd6d7",
+          "ドットアビスX_Data/level0": "1bac2be14e6dea87966ad848039fe916aee4a025ee0578cf4b3589e4f66a9d34",
+          "ドットアビスX_Data/level1": "3e303df1cb7e5a9186e4d5680a5663507f2cdbff63f9310240d1cf31bac52bbc",
+          "ドットアビスX_Data/level2": "589bd213777cdc9d10a0dae1fd45eba9edefb70f076b9988b0e81c41718e159b",
+          "ドットアビスX_Data/level3": "09875688e0c6409cc74adf62e0052f751a991e16c0f181e32ae14fd6f278d090",
+          "ドットアビスX_Data/level4": "6f045869255bf3938e9ab7500d00d8d5787db64e59072f413d3263b48874bc81",
+          "ドットアビスX_Data/resources.assets": "566c8d07495bb17d9c4736f29294174feb1e8ffe636cb3f54716ae3025826dab",
+          "ドットアビスX_Data/resources.assets.resS": "5c3df64773e75500e8bae39f2812fb9d8220856e854ee7cfe250c039037c350f",
           "ドットアビスX_Data/RuntimeInitializeOnLoads.json": "318383ac4afda29328216700efd73300e697550cd4661bd80d23d72f62209982",
-          "ドットアビスX_Data/ScriptingAssemblies.json": "e3f4632eb26ca8c51003b41d8641597573a0c3b3bcb55712a4259940abcac9f8",
-          "ドットアビスX_Data/sharedassets0.assets": "06da7e53179b8ccde8e7f74fb6d9592123e8e1907d51c52fac1a19c3275169d9",
-          "ドットアビスX_Data/sharedassets1.assets": "caff1032fe347138da680d8dd62734ab62531fa24eff381cc08a058febf884d9",
-          "ドットアビスX_Data/sharedassets2.assets": "30033cbfb84ec2bff4768aa8f7f24cd66f304d73a13169b8d4856aab9b3af724",
-          "ドットアビスX_Data/sharedassets3.assets": "a031275cbde5105f3aab28cb30b9a02a0944347e367e503536a30012d3556f9c",
-          "ドットアビスX_Data/sharedassets4.assets": "7d9db06d9bdee8a48e4b497377e48363615d24f91732b1eae964006248a820da",
+          "ドットアビスX_Data/ScriptingAssemblies.json": "751a4f5b94bb49a5e99895b7ea004543e06519890f0847f85f1ad0aa24569f0c",
+          "ドットアビスX_Data/sharedassets0.assets": "fd08bea8513e5a22eaa18e07899ba2def88a2639b2a073375553ebc95ec18233",
+          "ドットアビスX_Data/sharedassets1.assets": "fbeba57c926cd42edc409a8804e3c8aecadaee661f803a2e44560678ef661303",
+          "ドットアビスX_Data/sharedassets2.assets": "96dac8748b20439a696bd44fea6b07096faec77dd3582d6c0932501a55ffa423",
+          "ドットアビスX_Data/sharedassets3.assets": "713d1ec4990553f1a237f3196275a167f5cc5d0d804627291393c5149d08d714",
+          "ドットアビスX_Data/sharedassets4.assets": "abec6e25694c4c38f6469492880199675041d6877588591ae6bbc12dd84aefe2",
           "ドットアビスX_Data/sharedassets4.assets.resS": "8fd5aa559be0f1225793f87f45529657a36e5b8e31636ab18e965aa128ca246a",
           "ドットアビスX_Data/Plugins/no_plugins_were_generated.txt": "1e74a17681a2a73f1af10c8bd74426d22d842966d147f81da30bc9200cfd4e6b",
           "ドットアビスX_Data/Resources/unity default resources": "0f926eca5a119ba2c41320348b29b8ddf4d59242cdf43d40a4c77f3044eecf8f",
           "ドットアビスX_Data/Resources/unity_builtin_extra": "766ecf3b1a2cdd6173e2fafa45cb1adcc1752a6cfa0e9cb653491660d4ff06e0",
           "ドットアビスX_Data/StreamingAssets/google-services-desktop.json": "38c338f9b94143cabb13e01e780a55d426baef8761f37f28967c984e1052ac20",
           "ドットアビスX_Data/StreamingAssets/UnityServicesProjectConfiguration.json": "84c39e622f2702cd45cf50ff5cd1242389b1bdf02520acad3ea4e3ac14f778f4",
-          "ドットアビスX_Data/il2cpp_data/Metadata/global-metadata.dat": "11fe8dafe7194aa413ad02383ecf3f8203183c81e6cfc1041e67db273a1a56a6",
+          "ドットアビスX_Data/il2cpp_data/Metadata/global-metadata.dat": "8548ade61a557c7350302782293f455bc6fdb92a2c6f5360084dbd19f69e128e",
           "ドットアビスX_Data/il2cpp_data/Resources/mscorlib.dll-resources.dat": "c5baa176a5b72cd545266340e42102d393a5e43d38c95796bc828918bb95277f",
           "ドットアビスX_Data/il2cpp_data/Resources/Newtonsoft.Json.dll-resources.dat": "531de49e73ddea25554c9f656f54da2a665946f3fec57048e0cfe3b9e49b03f8",
           "ドットアビスX_Data/il2cpp_data/Resources/System.Collections.Immutable.dll-resources.dat": "6fcf90f3020066640061632210960ceec731265abb922315da893978e37c4e72",
@@ -132,12 +133,13 @@
           "ドットアビスX_Data/Plugins/x86_64/FirebaseCppApp-13_9_0.dll": "b38ef7b85c4ad64a1910ef59c6371e4bd7c4ceeb239c4b4ce982467619feeedd",
           "ドットアビスX_Data/Plugins/x86_64/FirebaseCppMessaging.dll": "88af894044e09bf8fb7ac45a2aa4c1d458fc3f56e5c3d5ba51dcf86b23b3e8a3",
           "ドットアビスX_Data/Plugins/x86_64/Live2DCubismCore.dll": "c4599835b0349fcae774cedc6dbd0057743fa503d4cc0af8f9022ca3dd845634",
+          "ドットアビスX_Data/Plugins/x86_64/noa_debugger_memory_watcher.dll": "9656c04c34705de49689f12628c5fbc6aa5abedf07248450dbd90feaafee358c",
           "ドットアビスX_Data/StreamingAssets/CriStreamingData/abyss_pv_halfaniv_logo.usmfa1d504d4ce44613d8345bbfa914ea0d": "c45591a50e1940659ffcf08630481c6be462800cc5b7f6d415d8a98007b66d4e",
           "ドットアビスX_Data/StreamingAssets/CriStreamingData/abyss_pv_release.usm0752992b3f0733406c48a417e3b73583": "33bbc71b39deba9b4e14c99178a2bda6866a3d90bf48b65ab139499220627042"
         },
         "schema": {
-          "path": "artifacts/master-schema-pc-1.19.1.json",
-          "sha256": "cd2753f13afbb43474b0cd600f3c0310eea60dcf9811401f5a2eac13a4938477"
+          "path": "artifacts/master-schema-pc-1.20.2.json",
+          "sha256": "b3c936c4d6f0e4b7be396bd48d38ad2548d4a6b854558f200ee030f5f90c8a47"
         },
         "transport": {
           "bundle_version": "0.1.0",
@@ -156,28 +158,28 @@
       "content": {
         "profile_seeds": [
           {
-            "source": "C:\\Users\\YourName\\AppData\\LocalLow\\EXNOA LLC_\\ドットアビスX\\com.unity.addressables\\-1708212757.bin",
-            "relative": "com.unity.addressables/-1708212757.bin",
-            "sha256": "2f6c5eae07ed01aaa0d82d16dd1d61cfe81095e7f69bf2a8c5d8e3c7fb04dfee"
+            "source": "C:\\Users\\YourName\\AppData\\LocalLow\\EXNOA LLC_\\ドットアビスX\\com.unity.addressables\\429758471.bin",
+            "relative": "com.unity.addressables/429758471.bin",
+            "sha256": "e59eb6991ca8c7f7cee5fbd26e43ef56d5d678a3e5b08e018ad53f081c5785eb"
           },
           {
-            "source": "C:\\Users\\YourName\\AppData\\LocalLow\\EXNOA LLC_\\ドットアビスX\\com.unity.addressables\\-1708212757.hash",
-            "relative": "com.unity.addressables/-1708212757.hash",
-            "sha256": "5731aaf6296f1f650206fe6cefcbd79cdadff6d48d70c7e95597168c1e6a923d"
+            "source": "C:\\Users\\YourName\\AppData\\LocalLow\\EXNOA LLC_\\ドットアビスX\\com.unity.addressables\\429758471.hash",
+            "relative": "com.unity.addressables/429758471.hash",
+            "sha256": "97aac6c0564d9c0661fb73399bf9acbbdb2b2312d01ce8e601d7e928a1553b1a"
           },
           {
-            "source": "C:\\Users\\YourName\\AppData\\LocalLow\\EXNOA LLC_\\ドットアビスX\\DownloadCache\\8575010ef49f1dfd19a4633a02566d37.dat",
-            "relative": "DownloadCache/8575010ef49f1dfd19a4633a02566d37.dat",
-            "sha256": "fb70b3cc1fc5fe8764f12accbb5c445b54ca394742b171d9a3f59b8248ff9075"
+            "source": "C:\\Users\\YourName\\AppData\\LocalLow\\EXNOA LLC_\\ドットアビスX\\DownloadCache\\419221f340a20aa88e4ba5fe6d986a26.dat",
+            "relative": "DownloadCache/419221f340a20aa88e4ba5fe6d986a26.dat",
+            "sha256": "35e11204573cea79fda11737dcb784b0a461239a3c196634da64d75dc99c8e29"
           }
         ],
-        "catalog_version_hash": "dcacff2b2145a70b7918bb84b61a602d"
+        "catalog_version_hash": "a1588f3deffc291648ae2db5473b0a59"
       },
       "paths": {
         "data_directory": "data-pc",
         "client_directory": "../dotabyss_pc/local-client",
-        "local_release": "pc/releases/pc-1.19.1.json",
-        "legacy_projection": "pc/releases/pc-1.19.1.example.json"
+        "local_release": "pc/releases/pc-1.20.2.json",
+        "legacy_projection": "pc/releases/pc-1.20.2.example.json"
       },
       "updates": {
         "activation": "explicit verified release only",
@@ -207,6 +209,11 @@
       "package": "dotabyss_x_cl",
       "version": "1.16.1",
       "metadata_sha256": "73635c190058a2687e6718e8cfcf3c41e04b13cfd7b05cadeab3e90294b6afac"
+    },
+    {
+      "package": "dotabyss_x_cl",
+      "version": "1.19.1",
+      "metadata_sha256": "11fe8dafe7194aa413ad02383ecf3f8203183c81e6cfc1041e67db273a1a56a6"
     }
   ],
   "server_master_bindings": {
@@ -333,7 +340,7 @@
           "type": "long"
         }
       ],
-      "reviewed_sha256": "f8a0e5f7f6b247d033ac86206e628cfa094b9d0ca16cebcdefac556495a16e1f"
+      "reviewed_sha256": "f8899663bda47762f61000ddf6dd521a82d962484763288a5135411542703fa8"
     },
     "m_fixed_forts": {
       "fields": [
@@ -454,7 +461,7 @@
           "type": "string"
         }
       ],
-      "reviewed_sha256": "26ae120883b9baf05f5801b24d4ef6e9beceaf5a5a494f01c130e3153cbb7141"
+      "reviewed_sha256": "a92d3b61f3ed2d17916e90caf2c69229eacd3c13127acf2140347553476343c2"
     }
   }
 }
