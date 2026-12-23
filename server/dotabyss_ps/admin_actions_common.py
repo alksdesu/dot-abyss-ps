@@ -5,6 +5,7 @@ import math
 
 from .gameplay_catalog import GameplayError, identifiers, number
 from .gameplay_economy import text_argument
+from .gameplay_nether_configuration import stored_expeditions
 from .gameplay_records import find, rows
 from .protocol import validate_data
 
@@ -15,6 +16,9 @@ def field(name, label, kind="integer", *, required=True, **options):
     if kind == "integer" and (name.endswith("_id") or options.get("source")):
         options.setdefault("max", 2 ** 63 - 1)
     return {"name": name, "label": label, "type": kind, "required": required, **options}
+
+
+NETHER_FIELD = field("nether_id", "深渊", min=1, default=1, source="m_nethers")
 
 
 def choice(name, label, values, **options):
@@ -100,8 +104,7 @@ def no_battle(game):
 
 def no_expedition(game):
     no_battle(game)
-    run = game.progress.get("features", {}).get("nether", {}).get("data", {}).get("run")
-    if run and not run.get("settled"):
+    if any(not run.get("settled") for run in stored_expeditions(game.progress)):
         raise GameplayError("请先结束当前深渊远征，再删除角色或装备", 409, 4098)
 
 

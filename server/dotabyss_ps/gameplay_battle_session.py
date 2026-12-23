@@ -234,7 +234,7 @@ def abandon(game, body):
 def suspend(game, body):
     number(body["is_force"], 0, 1)
     data = battle_state(game)
-    if data["active"] is not None and data["active"]["kind"] == "nether":
+    if data["active"] is not None and data["active"]["kind"] in ("nether", "second_nether"):
         from .gameplay_nether_battle import on_battle_suspended
 
         on_battle_suspended(game, data["active"])

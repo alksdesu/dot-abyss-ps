@@ -12,7 +12,7 @@ from pathlib import Path
 from .newgame import (POLICY_VERSION, POLICY_VERSIONS, PROLOGUE_COMPLETED, RECORD_REVISIONS, SUPPORTED_CLIENTS, NewGameError,
                       dormant_exploration_values, dormant_tavern_values, validate_saved_state)
 from .protocol import decode_json, validate_data
-from .gameplay_nether_state import MAX_EROSION, NETHER_PROGRESS_FIELDS
+from .gameplay_nether_state import NETHER_PROGRESS_FIELDS
 from .plan_migration import load_plan_steps, migrate_plan_progress
 
 TARGET_POLICY_VERSION = 7
@@ -89,7 +89,7 @@ def _add_nether_difficulty(state: dict, profile_id: int, context=None) -> str:
     for name in RECORD_REVISIONS[7]["added"]:
         records[name] = {"up": [], "down": []}
     for row in records["t_nethers"]["up"]:
-        row.update({field: 0 for field in NETHER_PROGRESS_FIELDS}, max_erosion_point=MAX_EROSION)
+        row.update({field: 0 for field in NETHER_PROGRESS_FIELDS}, max_erosion_point=row["erosion_point"])
     return "add_nether_difficulty_records"
 
 

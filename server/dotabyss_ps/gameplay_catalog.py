@@ -66,6 +66,7 @@ GAMEPLAY_TABLES = {
     "m_nether_battle_stages", "m_nether_floor_shops", "m_nether_floor_shop_contents", "m_nether_codes",
     "m_nether_result_reward_levels", "m_nether_code_category_skills", "m_nether_floor_restricts", "m_nether_floor_powers",
     "m_nether_spheres", "m_nether_sphere_boards", "m_nether_sphere_costs",
+    "m_nether_code_level_effects", "m_nether_map_difficulties", "m_nether_floor_event_roulettes", "m_nether_mileage_rewards",
     "m_side_stories", "m_side_story_stages", "m_side_story_quests", "m_side_story_rewards", "m_side_story_restricts",
     "m_side_story_view_enemies", "m_side_story_view_drops", "m_side_story_top_characters", "m_novel_side_stories",
 }

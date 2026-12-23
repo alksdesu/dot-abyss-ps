@@ -283,7 +283,7 @@ def settle_battle(game, session, stage_results):
     if player_exp:
         grant_display_rewards(game, [{"content_type": 111, "content_id": 0, "amount": player_exp}])
     first = first_rewards(game, session)
-    if session["kind"] not in ("tutorial", "coaching", "recollection", "tryout", "nether"):
+    if session["kind"] not in ("tutorial", "coaching", "recollection", "tryout", "nether", "second_nether"):
         record(game.progress, game.now, 140000, len(result["destroyed_enemies"]))
         jobs = Counter(game.catalog.get("m_enemies", enemies[sid]["m_enemy_id"])["m_job_id"]
                        for sid in result["destroyed_enemies"])

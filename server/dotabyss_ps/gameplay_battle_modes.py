@@ -39,6 +39,7 @@ BATTLE_MODES = {
     "tryout": BattleMode(11, "m_tryout_quests", enemy_table="m_tryout_quest_view_enemies", enemy_key="m_tryout_quest_id",
                          defensive_type=2, result_schema="exploration", grant_experience=False),
     "nether": BattleMode(110, "m_nether_battle_stages", result_schema="exploration", grant_experience=False),
+    "second_nether": BattleMode(111, "m_nether_battle_stages", result_schema="exploration", grant_experience=False),
     "event_miner": BattleMode(100, "m_event_miner_quests", "m_event_miner_quest_view_drops", "m_event_miner_quest_id",
                                "m_event_miner_quest_view_enemies", "m_event_miner_quest_id", result_schema="exploration"),
     "event_story": BattleMode(101, "m_event_story_quests", "m_event_story_view_drops", "m_event_story_stage_id",

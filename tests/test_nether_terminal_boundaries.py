@@ -8,7 +8,7 @@ from test_nether_modes import choose, clear_codes, coordinate, mutate, nether, p
 
 def final_battle(context):
     start(context)
-    run = progress(context)["features"]["nether"]["data"]["run"]
+    run = progress(context)["features"]["nether"]["data"]["nethers"]["1"]["run"]
     level = max(row["floor_level"] for row in run["floors"])
     floor = next(row for row in run["floors"] if row["floor_level"] == level)
     mutate(context, lambda s, _: s["records"]["t_nethers"]["up"][0].update(floor_level=level - 1, m_nether_map_floor_id=0))
@@ -33,15 +33,15 @@ def test_final_boss_code_choice_precedes_result_and_restart(setup_gameplay):
     call(context, "api/nether/result", {"m_nether_id": 1, "m_nether_map_id": 1, "use_item_flag": 0})
     assert snapshot(context) == stable
     mutate(context, lambda s, _: put(s, "t_items", {"m_item_id": 200002}, {"amount": 1}))
-    previous = progress(context)["features"]["nether"]["data"]["run"]["id"]
+    previous = progress(context)["features"]["nether"]["data"]["nethers"]["1"]["run"]["id"]
     call(context, "api/nether/start", {"m_nether_id": 1, "m_nether_map_id": 1, "party_no": 1, "use_ticket": 1, "start_floor_level": 1, "difficulty_level": 0})
-    assert progress(context)["features"]["nether"]["data"]["run"]["id"] > previous
+    assert progress(context)["features"]["nether"]["data"]["nethers"]["1"]["run"]["id"] > previous
 
 
 def test_final_floor_skip_keeps_pending_codes_usable(setup_gameplay):
     context = setup_gameplay
     start(context)
-    level = max(row["floor_level"] for row in progress(context)["features"]["nether"]["data"]["run"]["floors"])
+    level = max(row["floor_level"] for row in progress(context)["features"]["nether"]["data"]["nethers"]["1"]["run"]["floors"])
     def prepare(s, p):
         s["records"]["t_nethers"]["up"][0].update(floor_level=level - 10, m_nether_map_floor_id=0)
         put(s, "t_items", {"m_item_id": 200007}, {"amount": 1})
@@ -84,7 +84,7 @@ def test_protected_capacity_counts_items_locked_by_earlier_continue(setup_gamepl
     catalog = GameplayCatalog(context.tables, context.schema)
     sphere = next(row for row in catalog.rows("m_nether_spheres") if row["effect_type"] == 10 and row["level"] == 1)
     def prepare(s, p):
-        p["features"]["nether"]["data"]["spheres"] = [{"id": 1, "user_id": context.identity["user_id"],
+        p["features"]["nether"]["data"]["nethers"]["1"]["spheres"] = [{"id": 1, "user_id": context.identity["user_id"],
             "m_nether_id": 1, "m_nether_sphere_board_id": sphere["m_nether_sphere_board_id"], "type": sphere["type"],
             "level": 1, "created_at": NOW.isoformat(), "updated_at": NOW.isoformat()}]
         put(s, "t_items", {"m_item_id": 200002}, {"amount": 2})
@@ -113,7 +113,7 @@ def test_checkpoint_start_requires_recovery_sphere(setup_gameplay, unlock, expec
         s["records"]["t_nethers"]["up"][0].update(max_cleared_floor_level=10)
         put(s, "t_items", {"m_item_id": 200002}, {"amount": 1})
         if unlock:
-            p["features"]["nether"]["data"]["spheres"] = [{"id": 1, "user_id": context.identity["user_id"],
+            p["features"]["nether"]["data"]["nethers"]["1"]["spheres"] = [{"id": 1, "user_id": context.identity["user_id"],
                 "m_nether_id": 1, "m_nether_sphere_board_id": sphere["m_nether_sphere_board_id"],
                 "type": sphere["type"], "level": sphere["level"], "created_at": NOW.isoformat(), "updated_at": NOW.isoformat()}]
     mutate(context, prepare)

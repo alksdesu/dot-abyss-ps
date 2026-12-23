@@ -6,7 +6,8 @@ import pytest
 
 from dotabyss_ps.gameplay import Gameplay
 from dotabyss_ps.gameplay_catalog import GameplayError
-from dotabyss_ps.gameplay_nether_state import add_item, ensure, generate_map, point_view, run
+from dotabyss_ps.gameplay_nether_map import generate_map
+from dotabyss_ps.gameplay_nether_state import add_item, ensure, point_view, run
 from dotabyss_ps.gameplay_records import find, put
 from test_battle_rewards import reward_game, reward_master
 from test_nether_campaign import choose_codes, coordinates, execute, resolve_event
@@ -97,7 +98,7 @@ def test_secret_floor_reveals_by_erosion_and_counts_once_after_restore(reward_ga
                    m_nether_map_floor_id=floor["m_nether_map_floor_prev_ids"][0], erosion_point=restriction["restrict_param_1"] - 1)
     run(game)["resolved"].append(f"{current['floor_level']}:1")
     before = copy.deepcopy([game.state, game.progress])
-    with pytest.raises(GameplayError, match="erosion requirement"):
+    with pytest.raises(GameplayError, match="secret floor requirement"):
         execute(game, "nether/update", coordinates(floor))
     assert [game.state, game.progress] == before and floor["is_hidden"] == 1
     current["erosion_point"] = restriction["restrict_param_1"]

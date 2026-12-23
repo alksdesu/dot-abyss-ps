@@ -344,8 +344,16 @@ def tavern_state(game, features):
 def nether_state(game, features):
     if "nether" not in features:
         return
-    from .gameplay_nether_state import state
+    from .gameplay_nether_configuration import select_nether
+    from .gameplay_nether_state import shared_state
+
+    for identifier in mapping(shared_state(game)["nethers"]):
+        nether_entry(select_nether(game, game.catalog.get("m_nethers", key_id(identifier))["id"]))
+
+
+def nether_entry(game):
     from .gameplay_nether_configuration import frozen_game, validate_configuration
+    from .gameplay_nether_state import state
 
     data = state(game)
     for day, amount in data["free_entries"].items():
@@ -359,7 +367,7 @@ def nether_state(game, features):
     run = data["run"]
     if run is None:
         return
-    shape(run, ("id", "map_id", "party_no", "party", "hp", "floors", "visited", "resolved", "rewards", "code_draws", "code_roll", "shop_purchases", "cleared_count", "event_battle", "last_battle", "last_continue", "settled"), ("base_score", "bonus_score", "score_multiplier", "configuration"))
+    shape(run, ("id", "map_id", "party_no", "party", "hp", "floors", "visited", "resolved", "rewards", "code_draws", "code_roll", "shop_purchases", "cleared_count", "event_battle", "last_battle", "last_continue", "settled"), ("base_score", "bonus_score", "score_multiplier", "configuration", "map_version"))
     if "configuration" in run:
         validate_configuration(run["configuration"], game.catalog)
         game = frozen_game(game, include_settled=True)
@@ -367,7 +375,7 @@ def nether_state(game, features):
     game.catalog.get("m_nether_maps", number(run["map_id"]))
     number(run["party_no"], 1, 10)
     flag(run["settled"])
-    for key in ("code_draws", "code_roll", "cleared_count", "event_battle", "base_score", "bonus_score"):
+    for key in ("code_draws", "code_roll", "cleared_count", "event_battle", "base_score", "bonus_score", "map_version"):
         if key in run:
             number(run[key], 0)
     if "score_multiplier" in run:

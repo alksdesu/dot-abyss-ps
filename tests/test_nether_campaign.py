@@ -4,7 +4,7 @@ from collections import Counter
 
 from dotabyss_ps.gameplay import Gameplay
 from dotabyss_ps.gameplay_battle_session import battle_state
-from dotabyss_ps.gameplay_nether_events import code_rows
+from dotabyss_ps.gameplay_nether_codes import code_rows
 from dotabyss_ps.gameplay_nether_missions import NetherMissions
 from dotabyss_ps.gameplay_nether_state import ensure, floor_key, point_view, run
 from dotabyss_ps.gameplay_records import put

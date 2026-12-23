@@ -462,6 +462,48 @@
         }
       ],
       "reviewed_sha256": "a92d3b61f3ed2d17916e90caf2c69229eacd3c13127acf2140347553476343c2"
+    },
+    "m_nether_floor_event_relations": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "int"
+        },
+        {
+          "name": "m_nether_map_floor_id",
+          "type": "int"
+        },
+        {
+          "name": "m_nether_floor_event_id",
+          "type": "int"
+        },
+        {
+          "name": "weight",
+          "type": "int"
+        }
+      ],
+      "reviewed_sha256": "ef6ed4dbac695f0660f96b093ce68ec72e078fcf7c9ccfdf9e03931a12feaca1"
+    },
+    "m_nether_floor_shop_relations": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "int"
+        },
+        {
+          "name": "m_nether_map_floor_id",
+          "type": "int"
+        },
+        {
+          "name": "m_nether_floor_shop_id",
+          "type": "int"
+        },
+        {
+          "name": "weight",
+          "type": "int"
+        }
+      ],
+      "reviewed_sha256": "ed81914343c5f6a3ea5968ce0df53dc4414463b364ec62ac2894d3828f7baed3"
     }
   }
 }

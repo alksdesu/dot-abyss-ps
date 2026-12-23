@@ -12,12 +12,14 @@ from test_permanent_features import records
 def test_quest_overview_returns_idle_nether_record_and_preserves_it(setup_gameplay):
     context = setup_gameplay
     result = call(context, "api/quest/top")
-    nether = result["records"]["t_nethers"]["up"][0]
-    assert nether["status"] == 1
-    assert nether["floor_level"] == nether["m_nether_map_floor_id"] == 0
-    assert nether["m_nether_code_ids"] == []
+    nethers = result["records"]["t_nethers"]["up"]
+    assert [row["m_nether_id"] for row in nethers] == [1, 2]
+    for nether in nethers:
+        assert nether["status"] == 1
+        assert nether["floor_level"] == nether["m_nether_map_floor_id"] == 0
+        assert nether["m_nether_code_ids"] == []
     assert call(context, "api/quest/top")["records"].get("t_nethers") is None
-    assert records(context)["t_nethers"]["up"] == [nether]
+    assert records(context)["t_nethers"]["up"] == nethers
 
 
 @pytest.mark.parametrize("field,value", [("m_nether_map_floor_id", -1), ("m_nether_code_ids", [0]),

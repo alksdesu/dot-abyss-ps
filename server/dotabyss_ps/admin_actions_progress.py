@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from .admin_actions_common import MAX_VALUE, changed, choice, field, no_battle, selected, selection_fields, spec
+from .admin_actions_common import MAX_VALUE, NETHER_FIELD, changed, choice, field, no_battle, selected, selection_fields, spec
 from .gameplay_catalog import GameplayError, number
 from .gameplay_receipts import feature_data
 from .gameplay_records import find, put, rows
@@ -231,13 +231,14 @@ def training_complete(game, args):
 
 
 def nether_points(game, args):
+    from .gameplay_nether_configuration import select_nether
     from .gameplay_nether_state import POINT_FIELDS, state
 
     no_battle(game)
-    data = state(game)
-    for key in (*POINT_FIELDS, "total_score"):
+    data = state(select_nether(game, args["nether_id"]))
+    for key in (*POINT_FIELDS, "total_score", "mileage_point", "free_stack"):
         if key in args:
-            if key == "total_score":
+            if key not in POINT_FIELDS:
                 data[key] = args[key]
             else:
                 data["points"][key] = args[key]
@@ -245,10 +246,11 @@ def nether_points(game, args):
 
 
 def nether_hp(game, args):
+    from .gameplay_nether_configuration import select_nether
     from .gameplay_nether_state import run
 
     no_battle(game)
-    expedition = run(game)
+    expedition = run(select_nether(game, args["nether_id"]))
     for key in expedition["hp"]:
         expedition["hp"][key] = args["ratio"]
     return changed("已修改当前远征队伍 HP", timing="page")
@@ -423,9 +425,10 @@ OPERATIONS = [
     (spec("tavern.finish", "tavern", "自动完成当前酒馆轮次", description="每轮选择当前第一张卡片，按正常规则结算奖励。", timing="page"), tavern_finish),
     (spec("training.complete", "battle", "完成训练关卡", [choice("kind", "训练类别", [("coaching", "训练"), ("recollection", "回忆战"), ("tryout", "试炼")]),
         *selection_fields("m_coaching_quests"), field("score", "试炼分数", default=0), field("grant_unclaimed_rewards", "发放未领取训练奖励", "boolean", default=False)], timing="page"), training_complete),
-    (spec("nether.points", "battle", "设置深渊研究点", [field(name, label, required=False) for name, label in (("sphere_skill_point", "技能研究点"), ("sphere_attack_point", "攻击研究点"),
-        ("sphere_erosion_resist_point", "侵蚀抗性研究点"), ("sphere_erosion_up_point", "侵蚀强化研究点"), ("total_score", "累计得分"))], timing="page"), nether_points),
-    (spec("nether.hp", "battle", "恢复或设置深渊队伍 HP", [field("ratio", "HP 千分比", max=1000, default=1000)], timing="page"), nether_hp),
+    (spec("nether.points", "battle", "设置深渊研究点", [NETHER_FIELD, *(field(name, label, required=False) for name, label in (("sphere_skill_point", "技能研究点"), ("sphere_attack_point", "攻击研究点"),
+        ("sphere_erosion_resist_point", "侵蚀抗性研究点"), ("sphere_erosion_up_point", "侵蚀强化研究点"), ("total_score", "累计得分"),
+        ("mileage_point", "禁踏领域里程"), ("free_stack", "禁踏领域剩余免费次数")))], timing="page"), nether_points),
+    (spec("nether.hp", "battle", "恢复或设置深渊队伍 HP", [NETHER_FIELD, field("ratio", "HP 千分比", max=1000, default=1000)], timing="page"), nether_hp),
     (spec("side_story.complete", "story", "完成常驻外传", selection_fields("m_side_stories"), timing="page"), side_story_complete),
     (spec("event.join", "event", "参加活动", [*selection_fields("m_events"), field("unlock_entry", "同时开放活动入口", "boolean", default=True)], timing="page"), event_join),
     (spec("event.supply", "event", "设置活动次数", [field("event_id", "活动", source="m_events", min=1), field("type", "次数类型", min=1, max=100, default=1), field("amount", "数量", max=100000)], timing="page"), event_supply),

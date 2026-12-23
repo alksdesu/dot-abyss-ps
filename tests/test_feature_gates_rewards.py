@@ -112,7 +112,7 @@ def test_existing_nether_can_be_viewed_and_returned_after_manual_lock(game):
     unlocked(game, 5, False)
     assert game.execute("api/nether", "GET", {"m_nether_id": 1, "m_nether_map_id": 1})["party_detail"]
     game.execute("api/nether/result", "POST", {"m_nether_id": 1, "m_nether_map_id": 1, "use_item_flag": 0})
-    assert game.progress["features"]["nether"]["data"]["run"]["settled"]
+    assert game.progress["features"]["nether"]["data"]["nethers"]["1"]["run"]["settled"]
     game.execute("api/nether/cancel", "POST", {"m_nether_id": 1, "m_nether_map_id": 1})
 
 

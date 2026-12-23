@@ -7,13 +7,46 @@ import json
 import zlib
 from functools import wraps
 
-from .gameplay_catalog import GAMEPLAY_TABLES, GameplayError, number
+from .gameplay_catalog import GAMEPLAY_TABLES, GameplayError, available, number
 from .gameplay_rules import validate_rules
 from .protocol import decode_json
+from .server_master_bindings import SERVER_TABLES
 
-NETHER_TABLES = frozenset(name for name in GAMEPLAY_TABLES if name.startswith("m_nether"))
+# Lottery weights only shape a map when it is generated, so an expedition need not carry them.
+NETHER_TABLES = frozenset(name for name in GAMEPLAY_TABLES if name.startswith("m_nether") and name not in SERVER_TABLES)
 MAX_MASTER_BYTES = 4 * 1024 * 1024
-MAX_CONFIGURATION_BYTES = 256 * 1024
+MAX_CONFIGURATION_BYTES = 512 * 1024
+
+
+def stored_expeditions(progress):
+    data = progress.get("features", {}).get("nether", {}).get("data", {})
+    return [entry["run"] for entry in data.get("nethers", {"": data}).values() if entry.get("run")]
+
+
+def stored_expedition(game):
+    data = game.progress.get("features", {}).get("nether", {}).get("data", {})
+    entry = data.get("nethers", {}).get(str(selected_nether(game)), {}) if "nethers" in data else data
+    return entry.get("run")
+
+
+def selected_nether(game):
+    chosen = getattr(game, "_nether_id", None)
+    if chosen is not None or "m_nethers" not in game.catalog.tables:
+        return chosen
+    return min((row["id"] for row in game.catalog.rows("m_nethers") if available(row, game.now, "open_at", "close_at")), default=None)
+
+
+def select_nether(game, nether_id):
+    base = getattr(game, "_nether_base", game)
+    views = base.__dict__.setdefault("_nether_views", {})
+    if nether_id not in views:
+        view = copy.copy(base)
+        view._nether_base, view._nether_id = base, number(nether_id)
+        views[nether_id] = view
+    view = views[nether_id]
+    view.now, view.rules, view.catalog = base.now, base.rules, base.catalog
+    view.state, view.progress = base.state, base.progress
+    return view
 
 
 def capture_configuration(game):
@@ -92,8 +125,7 @@ def validate_configuration(configuration, catalog=None):
 
 
 def freeze_configuration(game):
-    feature = game.progress.get("features", {}).get("nether", {})
-    expedition = feature.get("data", {}).get("run")
+    expedition = stored_expedition(game)
     if not isinstance(expedition, dict) or expedition.get("settled"):
         return None
     if "configuration" not in expedition:
@@ -103,12 +135,18 @@ def freeze_configuration(game):
     return expedition["configuration"]
 
 
+def freeze_configurations(game):
+    if "m_nethers" in game.catalog.tables:
+        for definition in game.catalog.rows("m_nethers"):
+            freeze_configuration(select_nether(game, definition["id"]))
+
+
 def frozen_game(game, *, include_settled=False):
     if getattr(game, "_nether_configuration_active", False):
         return game
     configuration = freeze_configuration(game)
     if configuration is None and include_settled:
-        expedition = game.progress.get("features", {}).get("nether", {}).get("data", {}).get("run")
+        expedition = stored_expedition(game)
         configuration = expedition.get("configuration") if isinstance(expedition, dict) else None
     if configuration is None:
         return game
@@ -122,6 +160,7 @@ def frozen_game(game, *, include_settled=False):
     scoped.catalog = copy.copy(game.catalog)
     scoped.catalog.tables = {**game.catalog.tables, **tables}
     scoped._nether_configuration_active = True
+    scoped._nether_base = getattr(game, "_nether_base", game)
     game._nether_configuration_cache = configuration, scoped
     return scoped
 
@@ -130,4 +169,11 @@ def frozen_nether(function):
     @wraps(function)
     def invoke(game, *args, **kwargs):
         return function(frozen_game(game), *args, **kwargs)
+    return invoke
+
+
+def requested_nether(function):
+    @wraps(function)
+    def invoke(game, body):
+        return function(frozen_game(select_nether(game, number(body["m_nether_id"]))), body)
     return invoke

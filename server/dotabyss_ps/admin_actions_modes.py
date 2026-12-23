@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from .admin_actions_common import changed, field, no_battle, spec
+from .admin_actions_common import NETHER_FIELD, changed, field, no_battle, spec
 from .gameplay_catalog import GameplayError, number
 from .gameplay_records import find, put, rows
 
@@ -48,24 +48,29 @@ def defensive_unit(game, args):
 
 
 def nether_resources(game, args):
+    from .gameplay_nether_configuration import select_nether
     from .gameplay_nether_state import ensure, run
 
     no_battle(game)
+    game = select_nether(game, args["nether_id"])
     run(game)
     current = ensure(game)
     for name in ("nether_gold", "treasure_key", "erosion_point", "code_reload"):
         if name in args:
             current[name] = args[name]
+    current["max_erosion_point"] = max(current["max_erosion_point"], current["erosion_point"])
     return changed("已修改当前深渊局内资源", timing="page")
 
 
 def nether_code(game, args):
-    from .gameplay_nether_events import add_code, code_rows
+    from .gameplay_nether_codes import add_code, code_rows
+    from .gameplay_nether_configuration import select_nether
     from .gameplay_nether_state import run
 
     no_battle(game)
-    run(game)
     definition = game.catalog.get("m_nether_codes", args["code_id"])
+    game = select_nether(game, definition["m_nether_id"])
+    run(game)
     current = next((row for row in code_rows(game) if row["m_nether_code_id"] == definition["id"]), None)
     if args["owned"]:
         if current is None or not current["amount"]:
@@ -168,7 +173,7 @@ OPERATIONS = [
     (spec("union.progress", "battle", "设置联合战进度", [field("stage_id", "目标关卡", min=1, source="m_union_request_stages"), field("completed", "目标关卡也标为完成", "boolean", default=False)], timing="page"), union_progress),
     (spec("disaster.status", "battle", "修改厄灾等级与积分", [field("level", "当前等级", min=1, required=False), field("points", "积分", required=False), field("skippable_level", "可扫荡最高等级", required=False)], timing="page"), disaster_status),
     (spec("disaster.unit", "battle", "设置防御设施", [field("unit_id", "防御设施", min=1, source="m_defensive_units"), field("level", "等级", min=1)], timing="next_battle"), defensive_unit),
-    (spec("nether.resources", "battle", "修改深渊局内资源", [field(name, label, required=False) for name, label in (("nether_gold", "局内金币"), ("treasure_key", "宝箱钥匙"), ("erosion_point", "侵蚀值"), ("code_reload", "已重抽代码次数"))], timing="page"), nether_resources),
+    (spec("nether.resources", "battle", "修改深渊局内资源", [NETHER_FIELD, *(field(name, label, required=False) for name, label in (("nether_gold", "局内金币"), ("treasure_key", "宝箱钥匙"), ("erosion_point", "侵蚀值"), ("code_reload", "已重抽代码次数")))], timing="page"), nether_resources),
     (spec("nether.code", "battle", "获取或移除深渊代码", [field("code_id", "代码", min=1, source="m_nether_codes"), field("owned", "持有此代码", "boolean", default=True)], timing="page"), nether_code),
     (spec("event.miner_complete", "event", "完成采矿活动关卡", [field("event_id", "采矿活动", min=1, source="m_events"), field("rank", "评级（1 至 4）", min=1, max=4, default=4), field("clear_time", "通关毫秒数", min=1, max=86400000, default=60000)], timing="page"), miner_complete),
     (spec("event.mutant_progress", "event", "修改凶化厄灾阶段和 HP", [field("quest_id", "凶化厄灾关卡", min=1, source="m_event_disaster_quests"), field("phase", "阶段", min=1), field("hp", "剩余 HP"), field("reset_used_characters", "重置已出战角色和挑战次数", "boolean", default=False)], timing="page"), mutant_progress),

@@ -210,14 +210,14 @@ def test_plan_claiming_advances_each_step_and_visitor_requires_entry(game):
 
 
 def test_nether_loop_completion_only_claims_one_iteration(game):
-    from dotabyss_ps.gameplay_nether_state import state
+    from dotabyss_ps.gameplay_nether_state import shared_state
 
     put(game.state, "t_feature_locks", {"m_feature_lock_id": 5}, {"is_unlocked": 1})
     scope = mission_scope(game, "nether", 0)
     mission = next(row for row in scope.definitions if row["mission_type"] == 9 and row["situation_type"] == 130000)
     action(game, "mission.complete", scope="nether", ids=[mission["id"]])
     action(game, "mission.claim", scope="nether", ids=[mission["id"]])
-    assert state(game)["ticket_claims"][str(mission["id"])] == 1
+    assert shared_state(game)["ticket_claims"][str(mission["id"])] == 1
     with pytest.raises(GameplayError, match="未完成"):
         action(game, "mission.claim", scope="nether", ids=[mission["id"]])
-    assert state(game)["ticket_claims"][str(mission["id"])] == 1
+    assert shared_state(game)["ticket_claims"][str(mission["id"])] == 1

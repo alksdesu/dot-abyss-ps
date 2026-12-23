@@ -8,12 +8,33 @@ from .gameplay_battle_rewards import stage_entities, validate_stage_results
 from .gameplay_battle_session import battle_state, create_session
 from .gameplay_battle_stages import build_stage
 from .gameplay_catalog import GameplayError
-from .gameplay_nether_configuration import frozen_nether
+from .gameplay_nether_codes import offer_codes
+from .gameplay_nether_configuration import frozen_nether, requested_nether, select_nether
 from .gameplay_receipts import operation_digest
 from .gameplay_statistics import record as statistic
-from .gameplay_nether_events import grant_local, offer_codes, resolve_floor
+from .gameplay_nether_events import grant_local, resolve_floor
 from .gameplay_nether_party import update_hp
-from .gameplay_nether_state import ensure, floor_key, hp_view, point_view, reveal_routes, run, selected_floor
+from .gameplay_nether_state import FIRST_NETHER, SECOND_NETHER, ensure, floor_key, hp_view, nether_type, point_view, reveal_routes, run, selected_floor
+
+BATTLE_KINDS = {FIRST_NETHER: "nether", SECOND_NETHER: "second_nether"}
+
+
+def battle_kind(game):
+    kind = nether_type(game)
+    if kind not in BATTLE_KINDS:
+        raise GameplayError("This kind of Nether is not supported", 503, 5036)
+    return BATTLE_KINDS[kind]
+
+
+def holds_battle(game):
+    active = battle_state(game)["active"]
+    return active is not None and active["kind"] == battle_kind(game)
+
+
+def depth_material(game, floor_level):
+    identifier = 200003 + min(3, max(0, (floor_level - 1) // 40))
+    game.catalog.get("m_items", identifier)
+    return identifier
 
 
 @frozen_nether
@@ -28,8 +49,7 @@ def attach_rewards(game, stage, floor_level, seed):
         entity["drops"] = []
         if rng.randrange(1000) >= game.rules["nether_random_drop_probability_per_mille"]:
             continue
-        item_id = 200003 + min(3, max(0, (floor_level - 1) // 40))
-        game.catalog.get("m_items", item_id)
+        item_id = depth_material(game, floor_level)
         reward = {"sid": sid, "content_type": 31, "content_id": item_id, "amount": 1,
                   "rarity_level": 3, "is_rare_drop": 0, "m_drop_id": 0}
         stage["drops"].append(reward)
@@ -45,7 +65,7 @@ def attach_rewards(game, stage, floor_level, seed):
     return rewards
 
 
-@frozen_nether
+@requested_nether
 def start_battle(game, body):
     run(game)
     current, data, floor = selected_floor(game, body)
@@ -64,10 +84,10 @@ def start_battle(game, body):
     if not any(data["hp"].values()):
         raise GameplayError("No Nether expedition character can fight")
     seed = battle_state(game)["next_id"]
-    stage = build_stage(game, 1, battle["m_dungeon_id"], seed, kind="nether", quest_id=battle["id"])
+    stage = build_stage(game, 1, battle["m_dungeon_id"], seed, kind=battle_kind(game), quest_id=battle["id"])
     rewards = attach_rewards(game, stage, floor["floor_level"], seed)
     definition = {**battle, "stage_type": 1, "stage_id": battle["m_dungeon_id"], "m_fixed_party_id": 0}
-    response = create_session(game, definition, kind="nether", quest_id=battle["id"], party_no=data["party_no"],
+    response = create_session(game, definition, kind=battle_kind(game), quest_id=battle["id"], party_no=data["party_no"],
                               stage_detail=stage, reward_index=rewards, party_detail=copy.deepcopy(data["party"]),
                               context={"m_nether_id": current["m_nether_id"], "m_nether_map_id": current["m_nether_map_id"],
                                        "floor_level": floor["floor_level"], "floor_index": floor["floor_index"]},
@@ -77,7 +97,7 @@ def start_battle(game, body):
     return response
 
 
-@frozen_nether
+@requested_nether
 def clear_battle(game, body):
     current, data, floor = selected_floor(game, body)
     digest = operation_digest("api/nether/clear-battle", "POST", body)
@@ -85,7 +105,7 @@ def clear_battle(game, body):
         return copy.deepcopy(data["last_battle"]["response"])
     active = battle_state(game)["active"]
     expected = {key: body[key] for key in ("m_nether_id", "m_nether_map_id", "floor_level", "floor_index")}
-    if active is None or active["kind"] != "nether" or active["context"] != expected:
+    if active is None or active["kind"] != battle_kind(game) or active["context"] != expected:
         raise GameplayError("No matching Nether battle is active")
     result = validate_stage_results(active["stage_detail"], body["stage_results"], 1, time_limit=active["time_limit"])
     update_hp(game, data, body["character_hps"])
@@ -116,21 +136,17 @@ def clear_battle(game, body):
     return response
 
 
-@frozen_nether
+@requested_nether
 def close_battle(game, body):
     current, data, floor = selected_floor(game, body)
     active = battle_state(game)["active"]
     expected = {key: body[key] for key in ("m_nether_id", "m_nether_map_id", "floor_level", "floor_index")}
-    if active is not None and (active["kind"] != "nether" or active["context"] != expected):
+    if active is not None and (active["kind"] != battle_kind(game) or active["context"] != expected):
         raise GameplayError("A different battle is active")
     battle_state(game)["active"] = None
     current["status"] = 7
     return {"t_nether_map_floors": copy.deepcopy(data["floors"]), "first_rewards": [], "result_rewards": []}
 
 
-@frozen_nether
 def on_battle_suspended(game, session):
-    current = ensure(game)
-    if session["context"]["m_nether_id"] != current["m_nether_id"]:
-        raise GameplayError("Nether suspension does not match the expedition")
-    current["status"] = 2
+    ensure(select_nether(game, session["context"]["m_nether_id"]))["status"] = 2

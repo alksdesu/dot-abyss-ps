@@ -1,61 +1,93 @@
 from __future__ import annotations
 
 import copy
-import random
-from datetime import timedelta
+from datetime import date, timedelta
 
 from .gameplay_catalog import GameplayError, available, number
-from .gameplay_nether_configuration import frozen_nether
+from .gameplay_nether_configuration import frozen_nether, select_nether, selected_nether
 from .gameplay_receipts import feature_data
 from .gameplay_records import find, put, rows
 
 POINT_FIELDS = ("sphere_skill_point", "sphere_attack_point", "sphere_erosion_resist_point", "sphere_erosion_up_point")
 ACTIVE_STATUSES = (2, 3, 5, 6)
-MAX_EROSION = 100
+FIRST_NETHER, SECOND_NETHER = 1, 2
+UNLOCK_FEATURES = {FIRST_NETHER: 5, SECOND_NETHER: 1012}
+CODE_LIMIT, FLOOR_EROSION = 4, 5
 NETHER_PROGRESS_FIELDS = ("difficulty_level", "max_cleared_difficulty_level", "last_code_lotte_rarity_type",
                           "last_code_lotte_category_type", "roulette_success_count")
+SHARED_FIELDS = {"next_run_id", "ticket_claims", "ticket_day", "nethers"}
+ENTRY_FIELDS = {"run", "points", "total_score", "spheres", "free_entries", "last_result",
+                "mileage_point", "received_mileage_point", "free_stack", "free_stack_day"}
+POINT_EFFECTS = {1: "max_nether_code", 2: "extra_drop_ratio", 3: "sphere_point_ratio", 4: "start_nether_gold",
+                 10: "lock_reward", 11: "max_code_reload", 20: "recovery_floor_level"}
 
 
-def state(game):
+def shared_state(game):
     data = feature_data(game, "nether")
-    if not data:
-        data.update(next_run_id=1, run=None, points={key: 0 for key in POINT_FIELDS}, total_score=0,
-                    spheres=[], free_entries={}, last_result=None, ticket_claims={})
+    data.setdefault("next_run_id", 1)
     data.setdefault("ticket_claims", {})
     data.setdefault("ticket_day", day(game))
-    if set(data) != {"next_run_id", "run", "points", "total_score", "spheres", "free_entries", "last_result", "ticket_claims", "ticket_day"}:
+    if "nethers" not in data:
+        entry = {key: data.pop(key) for key in ENTRY_FIELDS if key in data}
+        owner = next((row["m_nether_id"] for row in rows(game.state, "t_nethers")), selected_nether(game))
+        data["nethers"] = {str(owner): entry} if entry else {}
+    if set(data) != SHARED_FIELDS or not isinstance(data["nethers"], dict):
         raise GameplayError("Stored Nether progress is invalid")
     if data["ticket_day"] != day(game):
         for record in rows(game.state, "t_nethers"):
             record["used_ticket_day"] = 0
         data["ticket_day"] = day(game)
     number(data["next_run_id"], 1, 2 ** 31 - 1)
-    number(data["total_score"], 0)
-    if not isinstance(data["points"], dict) or set(data["points"]) != set(POINT_FIELDS):
-        raise GameplayError("Stored Nether research points are invalid")
-    for amount in data["points"].values():
-        number(amount, 0, 2 ** 31 - 1)
     if not isinstance(data["ticket_claims"], dict):
         raise GameplayError("Stored Nether ticket claims are invalid")
     for amount in data["ticket_claims"].values():
         number(amount, 0, 2 ** 31 - 1)
-    if not isinstance(data["spheres"], list) or len(data["spheres"]) > 1000 or not isinstance(data["free_entries"], dict):
-        raise GameplayError("Stored Nether research progress is invalid")
     return data
+
+
+def state(game):
+    nethers, identifier = shared_state(game)["nethers"], selected_nether(game)
+    if identifier is None:
+        raise GameplayError("Nether is not currently available")
+    entry = nethers.setdefault(str(identifier), {})
+    for key, value in {"run": None, "points": {key: 0 for key in POINT_FIELDS}, "total_score": 0, "spheres": [], "free_entries": {},
+                       "last_result": None, "mileage_point": 0, "received_mileage_point": 0, "free_stack": 0, "free_stack_day": ""}.items():
+        entry.setdefault(key, value)
+    if set(entry) != ENTRY_FIELDS:
+        raise GameplayError("Stored Nether progress is invalid")
+    number(entry["total_score"], 0)
+    if not isinstance(entry["points"], dict) or set(entry["points"]) != set(POINT_FIELDS):
+        raise GameplayError("Stored Nether research points are invalid")
+    for amount in (*entry["points"].values(), entry["mileage_point"], entry["received_mileage_point"], entry["free_stack"]):
+        number(amount, 0, 2 ** 31 - 1)
+    if not isinstance(entry["spheres"], list) or len(entry["spheres"]) > 1000 or not isinstance(entry["free_entries"], dict):
+        raise GameplayError("Stored Nether research progress is invalid")
+    settle_free_stack(game, entry)
+    return entry
+
+
+@frozen_nether
+def settle_free_stack(game, entry):
+    definition = game.catalog.get("m_nethers", selected_nether(game))
+    today, daily = day(game), definition.get("free_add_stack", 0)
+    if not daily or entry["free_stack_day"] == today:
+        return
+    previous = entry["free_stack_day"]
+    days = max(0, (date.fromisoformat(today) - date.fromisoformat(previous)).days) if previous else 1
+    # Entries granted above the ceiling survive the daily refill.
+    entry["free_stack"] = max(entry["free_stack"], min(definition["free_max_stack"], entry["free_stack"] + days * daily))
+    entry["free_stack_day"] = today
 
 
 @frozen_nether
 def scope(game, nether_id=None, map_id=None, *, active=False):
-    definitions = game.catalog.rows("m_nethers")
     if nether_id is None:
-        definitions = [row for row in definitions if available(row, game.now, "open_at", "close_at")]
-        if not definitions:
+        nether_id = selected_nether(game)
+        if nether_id is None:
             raise GameplayError("Nether is not currently available")
-        definition = min(definitions, key=lambda row: row["id"])
-    else:
-        definition = game.catalog.get("m_nethers", number(nether_id))
-        if active and not available(definition, game.now, "open_at", "close_at"):
-            raise GameplayError("Nether is not currently available")
+    definition = game.catalog.get("m_nethers", number(nether_id))
+    if active and not available(definition, game.now, "open_at", "close_at"):
+        raise GameplayError("Nether is not currently available")
     if map_id is None:
         maps = [row for row in game.catalog.rows("m_nether_maps") if row["m_nether_id"] == definition["id"]]
         if not maps:
@@ -77,8 +109,30 @@ def ensure(game):
     values = {key: 0 for key in ("m_nether_map_floor_id", "floor_level", "max_floor_level", "max_cleared_floor_level",
               "continuance_floor_level", "code_reload", "erosion_point", "nether_gold", "treasure_key",
               "hidden_count", "strong_enemy_count", "used_ticket_day", "latest_event_number", *NETHER_PROGRESS_FIELDS)}
-    values.update(status=1, max_erosion_point=MAX_EROSION, m_nether_map_id=selected["id"], floor_index=2, used_ticket=1, m_nether_code_ids=[])
+    values.update(status=1, max_erosion_point=0, m_nether_map_id=selected["id"], floor_index=2, used_ticket=1, m_nether_code_ids=[])
     return put(game.state, "t_nethers", {"m_nether_id": definition["id"]}, values, game.user_id)
+
+
+def available_nethers(game):
+    return [select_nether(game, row["id"]) for row in sorted(game.catalog.rows("m_nethers"), key=lambda row: row["id"])
+            if available(row, game.now, "open_at", "close_at")]
+
+
+def ensure_all(game):
+    for view in available_nethers(game):
+        ensure(view)
+
+
+@frozen_nether
+def nether_type(game):
+    return scope(game)[0]["type"]
+
+
+def unlock_feature(game):
+    kind = nether_type(game)
+    if kind not in UNLOCK_FEATURES:
+        raise GameplayError("This kind of Nether is not supported", 503, 5036)
+    return UNLOCK_FEATURES[kind]
 
 
 @frozen_nether
@@ -137,6 +191,18 @@ def restrictions(game, floor):
 
 
 @frozen_nether
+def meets(game, restriction):
+    current, kind = ensure(game), restriction["restrict_type"]
+    if kind == 4:
+        value = sum(not ratio for ratio in run(game, active=False)["hp"].values())
+    elif kind in (1, 2, 3):
+        value = current[{1: "erosion_point", 2: "treasure_key", 3: "nether_gold"}[kind]]
+    else:
+        raise GameplayError("Nether floor restriction is not supported", 503, 5036)
+    return restriction["restrict_param_1"] <= value <= restriction["restrict_param_2"]
+
+
+@frozen_nether
 def reveal_routes(game):
     expedition = state(game)["run"]
     if not expedition or expedition["settled"]:
@@ -148,30 +214,50 @@ def reveal_routes(game):
         if current["m_nether_map_floor_id"] and current["m_nether_map_floor_id"] not in floor["m_nether_map_floor_prev_ids"]:
             continue
         conditions = restrictions(game, floor)
-        if conditions and all(row["restrict_type"] == 1 and row["restrict_param_1"] <= current["erosion_point"] <= row["restrict_param_2"] for row in conditions):
+        if conditions and all(meets(game, row) for row in conditions):
             floor["is_hidden"] = 0
             return copy.deepcopy(floor)
     return None
+
+
+def optional_rows(game, table):
+    return game.catalog.rows(table) if table in game.catalog.tables else []
+
+
+@frozen_nether
+def difficulty(game, kind, default):
+    current = ensure(game)
+    level = max(1, current["difficulty_level"])
+    return next((row["parameter_1"] for row in optional_rows(game, "m_nether_map_difficulties")
+                 if row["m_nether_map_id"] == current["m_nether_map_id"] and row["difficulty"] == level and row["type"] == kind), default)
+
+
+@frozen_nether
+def milestones(game):
+    identifier = selected_nether(game)
+    return sorted((row for row in optional_rows(game, "m_nether_mileage_rewards") if row["m_nether_id"] == identifier),
+                  key=lambda row: row["id"])
 
 
 @frozen_nether
 def point_view(game):
     data, current = state(game), ensure(game)
     result = {"user_id": game.user_id, "m_nether_id": current["m_nether_id"], **data["points"],
-              "max_code_reload": game.rules["nether_initial_code_reloads"], "max_nether_code": game.rules["nether_initial_code_limit"],
+              "max_code_reload": game.rules["nether_initial_code_reloads"],
+              "max_nether_code": difficulty(game, CODE_LIMIT, game.rules["nether_initial_code_limit"]),
               "extra_drop_ratio": 0, "sphere_point_ratio": 0, "start_nether_gold": game.rules["nether_starting_gold"],
-              "lock_reward": 0, "recovery_floor_level": 0, "total_score": data["total_score"]}
-    effects = {1: "max_nether_code", 2: "extra_drop_ratio", 3: "sphere_point_ratio", 4: "start_nether_gold",
-               10: "lock_reward", 11: "max_code_reload", 20: "recovery_floor_level"}
+              "lock_reward": 0, "recovery_floor_level": 0, "total_score": data["total_score"],
+              **{key: data[key] for key in ("mileage_point", "received_mileage_point", "free_stack")}}
+    effects = [row for row in milestones(game) if row["effect_type"] and row["loop_type"] == 0 and row["point"] <= data["received_mileage_point"]]
     for selected in data["spheres"]:
-        definitions = [row for row in game.catalog.rows("m_nether_spheres")
+        effects.extend(row for row in game.catalog.rows("m_nether_spheres")
                        if row["m_nether_sphere_board_id"] == selected["m_nether_sphere_board_id"]
-                       and row["type"] == selected["type"] and row["level"] <= selected["level"]]
-        for definition in definitions:
-            key = effects.get(definition["effect_type"])
-            if key is None:
-                raise GameplayError("Nether sphere effect is not supported", 503, 5036)
-            result[key] += definition["effect_parameter_1"]
+                       and row["type"] == selected["type"] and row["level"] <= selected["level"])
+    for definition in effects:
+        key = POINT_EFFECTS.get(definition["effect_type"])
+        if key is None:
+            raise GameplayError("Nether growth effect is not supported", 503, 5036)
+        result[key] += definition["effect_parameter_1"]
     return result
 
 
@@ -186,7 +272,8 @@ def hp_view(game):
 
 @frozen_nether
 def held_items(game, locked=False):
-    return rows(game.state, "t_nether_lock_items" if locked else "t_nether_items")
+    identifier = selected_nether(game)
+    return [row for row in rows(game.state, "t_nether_lock_items" if locked else "t_nether_items") if row["m_nether_id"] == identifier]
 
 
 @frozen_nether
@@ -197,58 +284,18 @@ def add_item(game, item_id, amount, *, locked=False):
     game.catalog.get("m_items", number(item_id))
     current = ensure(game)
     table = "t_nether_lock_items" if locked else "t_nether_items"
-    item = find(game.state, table, m_item_id=item_id)
+    keys = {"m_item_id": item_id, "m_nether_id": current["m_nether_id"]}
+    item = find(game.state, table, **keys)
     value = number((item["amount"] if item else 0) + amount, 0, 2 ** 31 - 1)
-    put(game.state, table, {"m_item_id": item_id}, {"m_nether_id": current["m_nether_id"],
-        "m_nether_map_id": current["m_nether_map_id"], "amount": value}, game.user_id)
+    put(game.state, table, keys, {"m_nether_map_id": current["m_nether_map_id"], "amount": value}, game.user_id)
 
 
 @frozen_nether
 def clear_items(game):
-    held_items(game).clear()
-    held_items(game, True).clear()
-
-
-@frozen_nether
-def generate_map(game, map_id, seed):
-    selected = game.catalog.get("m_nether_maps", map_id)
-    definitions = [row for row in game.catalog.rows("m_nether_map_floors") if row["m_nether_map_id"] == map_id]
-    rng = random.Random(f"nether-map:{seed}")
-    result, previous, used = [], [], {}
-    restricted = {row["m_nether_map_floor_id"] for row in game.catalog.rows("m_nether_floor_restricts")}
-    for level in range(1, selected["max_floor_num"] + 1):
-        eligible = [row for row in definitions if row["min_order"] <= level <= row["max_order"] and row["min_erosion_point"] == 0
-                    and (not row["used_count"] or used.get(row["id"], 0) < row["used_count"])]
-        bosses = [row for row in eligible if row["type"] == 2]
-        if bosses:
-            chosen = [rng.choice(bosses)]
-        else:
-            singles = [row for row in eligible if row["size"] == 1 and row["type"] != 8]
-            if singles:
-                chosen = rng.sample(singles, min(3, len(singles)))
-            elif eligible:
-                chosen = [rng.choice(eligible)]
-            else:
-                raise GameplayError("Nether map has no eligible floor template", 503, 5036)
-        generated = []
-        for position, definition in enumerate(chosen, 1):
-            index = 2 if len(chosen) == 1 else position
-            kind = definition["type"]
-            source = "m_nether_floor_battles" if kind in (1, 2, 3) else "m_nether_floor_shops" if kind == 6 else "m_nether_floor_events"
-            candidates = [row for row in game.catalog.rows(source) if row["m_nether_map_floor_id"] == definition["id"]]
-            if not candidates:
-                raise GameplayError("Nether floor template has no content", 503, 5036)
-            weights = [max(0, row.get("weight", 1)) for row in candidates]
-            extended = rng.choices(candidates, weights=weights, k=1)[0]
-            row = {"m_nether_id": selected["m_nether_id"], "m_nether_map_id": map_id,
-                   "m_nether_map_floor_id": definition["id"], "floor_level": level, "floor_index": index,
-                   "m_nether_map_floor_prev_ids": [entry["m_nether_map_floor_id"] for entry in previous],
-                   "is_hidden": int(definition["id"] in restricted), "extend_id": extended["id"]}
-            generated.append(row)
-            used[definition["id"]] = used.get(definition["id"], 0) + 1
-        result.extend(generated)
-        previous = generated
-    return result
+    identifier = selected_nether(game)
+    for table in ("t_nether_items", "t_nether_lock_items"):
+        held = rows(game.state, table)
+        held[:] = [row for row in held if row["m_nether_id"] != identifier]
 
 
 @frozen_nether

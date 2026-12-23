@@ -6,8 +6,8 @@ from datetime import date
 from .gameplay_catalog import GameplayError, identifiers, parse_timestamp
 from .gameplay_delivery import deliver
 from .gameplay_missions import Missions
-from .gameplay_nether_state import POINT_FIELDS, ensure, state
-from .gameplay_records import rows
+from .gameplay_nether_codes import owned_levels
+from .gameplay_nether_state import FIRST_NETHER, POINT_FIELDS, ensure, nether_type, shared_state, state
 from .gameplay_statistics import record as statistic, value as statistic_value
 from .gameplay_access import require_feature
 from .gameplay_mission_calendar import reset_day, statistics_days, week_start
@@ -45,7 +45,7 @@ class NetherMissions(Missions):
             return value
         if mission["situation_type"] == 130000:
             spent = self.statistics["totals"].get("130001:0:0", 0)
-            return max(0, spent - state(self.game)["ticket_claims"].get(str(mission["id"]), 0) * mission["require_value"])
+            return max(0, spent - shared_state(self.game)["ticket_claims"].get(str(mission["id"]), 0) * mission["require_value"])
         return super().value(mission)
 
 
@@ -56,8 +56,10 @@ def record_return(game, expedition):
     maximum = game.catalog.get("m_nether_maps", expedition["map_id"])["max_floor_num"]
     characters = {row["m_character_id"] for row in expedition["party"]["characters"]}
     unions = {game.catalog.get("m_characters", identifier)["union_type"] for identifier in characters}
-    count = sum(row["amount"] > 0 for row in rows(game.state, "t_nether_codes"))
+    count = len(owned_levels(game))
     statistic(game.progress, game.now, 120005, count, mode="max")
+    if nether_type(game) != FIRST_NETHER:
+        return
     if floor >= maximum:
         statistic(game.progress, game.now, 120007)
         for identifier in characters:
@@ -123,7 +125,7 @@ def mission_receive(game, body):
                     ordinary.append(reward)
             deliver(game, ordinary)
             if loop:
-                claims = state(game)["ticket_claims"]
+                claims = shared_state(game)["ticket_claims"]
                 claims[str(mission["id"])] = claims.get(str(mission["id"]), 0) + 1
             else:
                 game.progress["mission_claims"][key] = copy.deepcopy(rewards)

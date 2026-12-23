@@ -53,6 +53,9 @@ class Missions:
             recorded = statistic_value(self.progress, self.now, mission, mode="max", data=self.statistics) or 0
             reached = max((row["disaster_level_record_high"] for row in rows(self.state, "t_disaster_statuses")), default=0)
             return max(recorded, reached)
+        if situation == 210000 and mission["mission_type"] not in (2, 3, 6, 8):
+            recorded = statistic_value(self.progress, self.now, mission, mode="max", data=self.statistics) or 0
+            return max([recorded, *(row["max_cleared_floor_level"] for row in rows(self.state, "t_nethers") if row["m_nether_id"] == target)])
         if situation == 10000:
             days = login_days(self.progress, self.now)
             today = reset_day(self.now)

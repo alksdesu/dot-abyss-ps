@@ -128,7 +128,7 @@ def test_import_accepts_complete_nether_expedition_and_rejects_bad_hp(setup_game
     before = copy.deepcopy((state, progress))
     validate_import(game)
     assert (state, progress) == before
-    run = progress["features"]["nether"]["data"]["run"]
+    run = progress["features"]["nether"]["data"]["nethers"]["1"]["run"]
     run["hp"][next(iter(run["hp"]))] = 1001
     with pytest.raises(GameplayError):
         validate_import(game)

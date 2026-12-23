@@ -3,97 +3,18 @@ from __future__ import annotations
 import copy
 import random
 
-from .gameplay_catalog import GameplayError, identifiers, number
-from .gameplay_nether_configuration import frozen_nether
+from .gameplay_catalog import GameplayError, number
+from .gameplay_nether_codes import HAPPENING_CODE, active_effects, add_code, category_levels, discard, offer_codes, owned_levels, random_code
+from .gameplay_nether_configuration import frozen_nether, requested_nether
+from .gameplay_nether_map import erosion_limit, goods_near
 from .gameplay_economy import consume
-from .gameplay_records import find, put, rows
 from .gameplay_statistics import record as statistic
-from .gameplay_nether_state import POINT_FIELDS, add_item, ensure, floor_key, point_view, record, reveal_routes, run, selected_floor, state
+from .gameplay_nether_state import (FIRST_NETHER, POINT_FIELDS, add_item, ensure, floor_key, hp_view, milestones, nether_type, optional_rows, point_view,
+                                    record, reveal_routes, run, selected_floor, state, unlock_feature)
 
-
-@frozen_nether
-def code_rows(game):
-    return rows(game.state, "t_nether_codes")
-
-
-@frozen_nether
-def offer_codes(game, count=1):
-    data, current = run(game), ensure(game)
-    data["code_draws"] += count
-    if current["m_nether_code_ids"]:
-        return
-    candidates = [row["id"] for row in game.catalog.rows("m_nether_codes") if row["m_nether_id"] == current["m_nether_id"]
-                  and not any(owned["m_nether_code_id"] == row["id"] and owned["amount"] > 0 for owned in code_rows(game))]
-    rng = random.Random(f"nether-code:{data['id']}:{data['code_roll']}")
-    data["code_roll"] += 1
-    current["m_nether_code_ids"] = rng.sample(candidates, min(3, len(candidates)))
-    if not candidates:
-        data["code_draws"] = 0
-
-
-@frozen_nether
-def add_code(game, identifier):
-    definition = game.catalog.get("m_nether_codes", number(identifier))
-    current = ensure(game)
-    if definition["m_nether_id"] != current["m_nether_id"]:
-        raise GameplayError("Nether code belongs to another expedition")
-    existing = find(game.state, "t_nether_codes", m_nether_code_id=identifier)
-    amount = existing["amount"] if existing else 0
-    if amount:
-        raise GameplayError("Nether code is already owned in this expedition")
-    owned = sum(row["amount"] > 0 for row in code_rows(game))
-    if not amount and owned >= point_view(game)["max_nether_code"]:
-        raise GameplayError("Nether code capacity is full")
-    result = put(game.state, "t_nether_codes", {"m_nether_code_id": identifier}, {
-        "m_nether_id": current["m_nether_id"], "m_nether_map_id": current["m_nether_map_id"], "amount": amount + 1}, game.user_id)
-    statistic(game.progress, game.now, 120001, 1, definition["category"], identifier, mode="max")
-    return result
-
-
-@frozen_nether
-def random_code(game, excluded=0):
-    current, data = ensure(game), run(game)
-    owned = {row["m_nether_code_id"]: row["amount"] for row in code_rows(game)}
-    full = sum(value > 0 for value in owned.values()) >= point_view(game)["max_nether_code"]
-    candidates = [row["id"] for row in game.catalog.rows("m_nether_codes") if row["m_nether_id"] == current["m_nether_id"]
-                  and row["id"] != excluded and not owned.get(row["id"], 0) and not full]
-    if not candidates:
-        raise GameplayError("No eligible Nether code can be granted")
-    rng = random.Random(f"nether-event-code:{data['id']}:{current['floor_level']}:{current['floor_index']}")
-    return add_code(game, rng.choice(candidates))
-
-
-@frozen_nether
-def fix_code(game, body):
-    current = record(game, body["m_nether_id"], body["m_nether_map_id"])
-    data = run(game)
-    identifier, removed = number(body["m_nether_code_id"]), number(body["remove_m_nether_code_id"], 0)
-    if identifier not in current["m_nether_code_ids"]:
-        raise GameplayError("Nether code was not offered")
-    old = None
-    if removed:
-        old = find(game.state, "t_nether_codes", m_nether_code_id=removed)
-        if old is None or old["amount"] <= 0 or removed == identifier:
-            raise GameplayError("Nether replacement code is not owned")
-        old["amount"] = 0
-    result = add_code(game, identifier)
-    current["m_nether_code_ids"] = []
-    data["code_draws"] = max(0, data["code_draws"] - 1)
-    if data["code_draws"]:
-        offer_codes(game, 0)
-    return {"t_nether_code": copy.deepcopy(result), "remove_t_nether_code": copy.deepcopy(old)}
-
-
-@frozen_nether
-def reload_code(game, body):
-    current = record(game, body["m_nether_id"], body["m_nether_map_id"])
-    run(game)
-    if not current["m_nether_code_ids"] or current["code_reload"] >= point_view(game)["max_code_reload"]:
-        raise GameplayError("No Nether code redraw is available")
-    current["m_nether_code_ids"] = []
-    current["code_reload"] += 1
-    offer_codes(game, 0)
-    return {"t_nether_point": point_view(game)}
+ROULETTE = 15
+HIDDEN_CHEST = 11
+EQUIPMENT_BAG = 91
 
 
 @frozen_nether
@@ -121,23 +42,12 @@ def grant_local(game, kind, identifier, amount):
 
 @frozen_nether
 def erosion(game, amount):
-    current = ensure(game)
-    modifier = 0
-    categories = {}
-    effects = []
-    for owned in code_rows(game):
-        if not owned["amount"]:
-            continue
-        definition = game.catalog.get("m_nether_codes", owned["m_nether_code_id"])
-        categories[definition["category"]] = categories.get(definition["category"], 0) + owned["amount"]
-        effects.append(definition)
-    effects.extend(definition for definition in game.catalog.rows("m_nether_code_category_skills")
-                   if definition["m_nether_id"] == current["m_nether_id"]
-                   and categories.get(definition["category"], 0) >= definition["counter"])
-    for definition in effects:
-        if definition["effect_type"] in (6, 7):
-            modifier += definition["effect_parameter_1"] * (1 if definition["effect_type"] == 6 else -1)
-    current["erosion_point"] = min(current["max_erosion_point"], max(0, current["erosion_point"] + amount + modifier))
+    current, levels = ensure(game), category_levels(game)
+    effects = active_effects(game) + [row for row in game.catalog.rows("m_nether_code_category_skills")
+                                      if row["m_nether_id"] == current["m_nether_id"] and levels.get(row["category"], 0) >= row["counter"]]
+    modifier = sum(row["effect_parameter_1"] * {6: 1, 7: -1}[row["effect_type"]] for row in effects if row["effect_type"] in (6, 7))
+    current["erosion_point"] = min(erosion_limit(game), max(0, current["erosion_point"] + amount + modifier))
+    current["max_erosion_point"] = max(current["max_erosion_point"], current["erosion_point"])
 
 
 @frozen_nether
@@ -159,8 +69,59 @@ def apply_event_effect(game, kind, amount):
         return
     elif kind == 8:
         data["event_battle"] = amount
+    elif kind == 9:
+        offer_codes(game, amount, happening=True)
+    elif kind == 11:
+        current["nether_gold"] -= current["nether_gold"] * number(amount, 0, 1000) // 1000
     else:
         raise GameplayError("Nether event effect is not supported", 503, 5036)
+
+
+def option_available(game, part):
+    current, kind, required = ensure(game), part["condition_type"], part["condition_parameter"]
+    if kind == 0:
+        return True
+    if kind in (2, 3):
+        held = [game.catalog.get("m_nether_codes", identifier)["type"] == HAPPENING_CODE for identifier in owned_levels(game)]
+        return held.count(kind == 2) >= required
+    if kind not in (1, 4):
+        raise GameplayError("Nether event condition is not supported", 503, 5036)
+    return current["nether_gold" if kind == 1 else "treasure_key"] >= required
+
+
+def bundle_rewards(game, bundle, count, floor):
+    # The client is never told what a numbered bundle holds, so it follows what shops sell at the same depth.
+    equipment = [row for row in game.catalog.rows("m_items") if row["type"] == EQUIPMENT_BAG]
+    sold = goods_near(game, floor["floor_level"])
+    pool = [row for row in equipment if row["id"] in sold]
+    if not pool:
+        raise GameplayError("Nether event bundle has no matching goods", 503, 5036)
+    if bundle > 1:
+        best = max(row["rarity"] for row in pool)
+        series = pool[0]["id"] // 100
+        finer = [row for row in equipment if row["id"] // 100 == series and row["rarity"] == best + 1]
+        pool = bundle == HIDDEN_CHEST and finer or [row for row in pool if row["rarity"] == best]
+    rng = random.Random(f"nether-bundle:{run(game)['id']}:{floor_key(floor)}:{bundle}")
+    return [{"content_type": 31, "content_id": rng.choice(pool)["id"], "amount": 1} for _ in range(number(count, 1, 100))]
+
+
+@frozen_nether
+def spin_roulette(game, part, floor):
+    table = {row["id"]: row for row in optional_rows(game, "m_nether_floor_event_roulettes")}
+    definition = next((table.get(part[f"select_parameter_{index}"]) for index in range(1, 4) if part[f"target_type_{index}"] == ROULETTE), None)
+    if definition is None:
+        raise GameplayError("Nether roulette is missing", 503, 5036)
+    current = ensure(game)
+
+    def ratio():
+        return max(definition["min_ratio"], definition["initial_ratio"] - current["roulette_success_count"] * definition["sub_ratio"])
+
+    rng = random.Random(f"nether-roulette:{run(game)['id']}:{floor_key(floor)}:{current['roulette_success_count']}")
+    success = rng.randrange(1000) < ratio()
+    outcome = game.catalog.get("m_nether_floor_event_parts", part["success_event_part_id" if success else "failure_event_part_id"])
+    if success:
+        current["roulette_success_count"] += 1
+    return outcome, {"is_success": success, "success_count": current["roulette_success_count"], "next_ratio": ratio()}
 
 
 @frozen_nether
@@ -176,23 +137,42 @@ def resolve_floor(game, floor):
     current["max_cleared_floor_level"] = max(current["max_cleared_floor_level"], floor["floor_level"])
     current["max_floor_level"] = max(current["max_floor_level"], floor["floor_level"])
     maximum = game.catalog.get("m_nether_maps", current["m_nether_map_id"])["max_floor_num"]
+    if floor["floor_level"] >= maximum:
+        current["max_cleared_difficulty_level"] = max(current["max_cleared_difficulty_level"], current["difficulty_level"])
     current["status"] = 8 if floor["floor_level"] >= maximum else 3 if floor["floor_level"] % 10 == 0 else 2
     if floor["floor_level"] % 10 == 0:
         current["continuance_floor_level"] = floor["floor_level"]
-    statistic(game.progress, game.now, 120000, current["max_cleared_floor_level"], mode="max")
+    statistic(game.progress, game.now, 210000, current["max_cleared_floor_level"], current["m_nether_id"], mode="max")
+    if nether_type(game) == FIRST_NETHER:
+        statistic(game.progress, game.now, 120000, current["max_cleared_floor_level"], mode="max")
     if not any(data["hp"].values()):
         current["status"] = 7
 
 
-@frozen_nether
-def update_event(game, body):
-    from .gameplay_nether_state import hp_view
+def replace_with_battle(game, floor, target_id):
+    current, data = ensure(game), run(game)
+    target = game.catalog.get("m_nether_map_floors", target_id)
+    candidates = [row for row in game.catalog.rows("m_nether_floor_battles") if row["m_nether_map_floor_id"] == target["id"]]
+    if not candidates:
+        raise GameplayError("Nether event battle floor has no battle binding", 503, 5036)
+    previous_id = floor["m_nether_map_floor_id"]
+    for following in data["floors"]:
+        if following["floor_level"] == floor["floor_level"] + 1:
+            following["m_nether_map_floor_prev_ids"] = [target["id"] if identifier == previous_id else identifier
+                                                      for identifier in following["m_nether_map_floor_prev_ids"]]
+    floor.update(m_nether_map_floor_id=target["id"], extend_id=min(candidates, key=lambda row: row["id"])["id"])
+    current["m_nether_map_floor_id"] = target["id"]
+    data["event_battle"] = 0
 
+
+@requested_nether
+def update_event(game, body):
     current, data, floor = selected_floor(game, body)
     if (current["floor_level"], current["floor_index"]) != (floor["floor_level"], floor["floor_index"]):
         raise GameplayError("Enter the Nether event floor before selecting an option")
+    response = {"t_nether_map_floor": None, "t_nether_code": None, "grant_contents": [], "roulette": None}
     if floor_key(floor) in data["resolved"]:
-        return {"t_nether_characters": hp_view(game), "t_nether_map_floor": None, "t_nether_code": None}
+        return {"t_nether_characters": hp_view(game), **response}
     definition = game.catalog.get("m_nether_map_floors", floor["m_nether_map_floor_id"])
     if definition["type"] not in (4, 5, 7):
         raise GameplayError("Selected Nether floor is not an event")
@@ -202,41 +182,38 @@ def update_event(game, body):
     if not part_id:
         raise GameplayError("Nether event option does not exist")
     part = game.catalog.get("m_nether_floor_event_parts", part_id)
+    if not option_available(game, part):
+        raise GameplayError("Nether event option requirements are not met")
+    if current["m_nether_code_ids"]:
+        raise GameplayError("Choose the pending Nether code before selecting an option")
+    if any(part[f"target_type_{index}"] == ROULETTE for index in range(1, 4)):
+        part, response["roulette"] = spin_roulette(game, part, floor)
     code_id = number(body["m_nether_code_id"], 0)
     replacing = any(part[f"target_type_{index}"] == 7 for index in range(1, 4))
-    replacing_reward = part["content_type"] == 160 and code_id > 0
-    if replacing or replacing_reward:
-        owned = find(game.state, "t_nether_codes", m_nether_code_id=code_id)
-        if owned is None or owned["amount"] <= 0:
-            raise GameplayError("Select an owned Nether code to transform")
-        owned["amount"] = 0
+    if replacing or part["content_type"] == 160 and code_id > 0:
+        discard(game, code_id)
     elif code_id:
         raise GameplayError("This Nether event does not transform a code", 400, 4007)
     for index in range(1, 4):
         apply_event_effect(game, part[f"target_type_{index}"], part[f"select_parameter_{index}"])
     code = grant_local(game, part["content_type"], part["content_id"], part["amount"])
+    if part.get("m_nether_floor_event_part_content_id"):
+        response["grant_contents"] = bundle_rewards(game, part["m_nether_floor_event_part_content_id"], part["m_nether_floor_event_part_amount"], floor)
+        for reward in response["grant_contents"]:
+            grant_local(game, reward["content_type"], reward["content_id"], reward["amount"])
     if replacing:
         code = random_code(game, code_id)
-    current["latest_event_number"] = choice
     if data.get("event_battle"):
-        target = game.catalog.get("m_nether_map_floors", data["event_battle"])
-        candidates = [row for row in game.catalog.rows("m_nether_floor_battles") if row["m_nether_map_floor_id"] == target["id"]]
-        if not candidates:
-            raise GameplayError("Nether event battle floor has no battle binding", 503, 5036)
-        previous_id = floor["m_nether_map_floor_id"]
-        for following in data["floors"]:
-            if following["floor_level"] == floor["floor_level"] + 1:
-                following["m_nether_map_floor_prev_ids"] = [target["id"] if identifier == previous_id else identifier
-                                                          for identifier in following["m_nether_map_floor_prev_ids"]]
-        floor.update(m_nether_map_floor_id=target["id"], extend_id=min(candidates, key=lambda row: row["id"])["id"])
-        current["m_nether_map_floor_id"] = target["id"]
-        data["event_battle"] = 0
-    else:
+        current["latest_event_number"] = choice
+        replace_with_battle(game, floor, data["event_battle"])
+    elif not (response["roulette"] and response["roulette"]["is_success"]):
+        current["latest_event_number"] = choice
         resolve_floor(game, floor)
-    return {"t_nether_characters": hp_view(game), "t_nether_map_floor": reveal_routes(game), "t_nether_code": copy.deepcopy(code)}
+    response.update(t_nether_map_floor=reveal_routes(game), t_nether_code=copy.deepcopy(code))
+    return {"t_nether_characters": hp_view(game), **response}
 
 
-@frozen_nether
+@requested_nether
 def update_shop(game, body):
     current, data = record(game, body["m_nether_id"], body["m_nether_map_id"]), run(game)
     floor = next((row for row in data["floors"] if row["floor_level"] == current["floor_level"] and row["floor_index"] == current["floor_index"]), None)
@@ -283,12 +260,14 @@ def shop_history(game):
             for key, amount in data["shop_purchases"].items() if key.startswith(prefix)]
 
 
-@frozen_nether
+@requested_nether
 def upgrade_sphere(game, body):
     from .gameplay_access import require_feature
 
-    require_feature(game, 5)
+    require_feature(game, unlock_feature(game))
     current = record(game, body["m_nether_id"], body["m_nether_map_id"])
+    if milestones(game):
+        raise GameplayError("This Nether has no research board")
     definition = game.catalog.get("m_nether_spheres", number(body["m_nether_sphere_id"]))
     board_id = number(body["m_nether_sphere_board_id"])
     board = game.catalog.get("m_nether_sphere_boards", board_id)

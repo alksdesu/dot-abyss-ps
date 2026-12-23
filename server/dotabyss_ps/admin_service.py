@@ -16,6 +16,7 @@ from .admin_display import DisplayTranslations
 from .admin_display_references import DisplayResolver, MasterDisplayIndex, field_source
 from .admin_profiles import ProfileManager
 from .gameplay import Gameplay, prepare_progress
+from .gameplay_nether_configuration import stored_expeditions
 from .gameplay_records import identity_field
 from .gameplay_catalog import GAMEPLAY_TABLES, GameplayCatalog, JST
 from .gameplay_rules import DEFAULT_RULES, RULE_BOUNDS, load_rules, validate_rules
@@ -379,7 +380,7 @@ class AdminService:
         from .gameplay_library import sync_novels
         from .gameplay_effects import settle_before_effect_change
         from .gameplay_idle import reconcile
-        from .gameplay_nether_configuration import freeze_configuration
+        from .gameplay_nether_configuration import freeze_configurations
         prepared = []
         profiles = [profile for profile in self.profiles()["profiles"] if profile["has_state"]]
         if not profiles:
@@ -398,7 +399,7 @@ class AdminService:
                 continue
             old_game = Gameplay(after["state"], after["progress"], old_catalog, profile["id"], rules=old_rules)
             old_game.prepare()
-            freeze_configuration(old_game)
+            freeze_configurations(old_game)
             settle_before_effect_change(old_game)
             game = Gameplay(after["state"], after["progress"], catalog, profile["id"], now=old_game.now, rules=rules)
             game.prepare()
@@ -513,8 +514,7 @@ class AdminService:
             progress = json.loads(row["contents"])
             if self.active_battle(progress):
                 raise AdminError(f"存档 {row['profile_id']} 正在战斗，请结束后再发布主数据", 409, "battle_active")
-            run = progress.get("features", {}).get("nether", {}).get("data", {}).get("run")
-            if run and not run.get("settled"):
+            if any(not run.get("settled") for run in stored_expeditions(progress)):
                 raise AdminError(f"存档 {row['profile_id']} 正在深渊远征，请结束远征后再发布主数据", 409, "expedition_active")
 
     def apply_config(self, kind, token):

@@ -43,7 +43,7 @@ def coordinate(floor):
 
 def choose(context, kind, level=1):
     catalog = GameplayCatalog(context.tables, context.schema)
-    data = progress(context)["features"]["nether"]["data"]["run"]
+    data = progress(context)["features"]["nether"]["data"]["nethers"]["1"]["run"]
     candidates = [row for row in data["floors"] if row["floor_level"] == level and catalog.get("m_nether_map_floors", row["m_nether_map_floor_id"])["type"] == kind]
     if candidates:
         return candidates[0]
@@ -52,7 +52,7 @@ def choose(context, kind, level=1):
     content = next(row for row in catalog.rows(table) if row["m_nether_map_floor_id"] == template["id"])
     selected = next(row for row in data["floors"] if row["floor_level"] == level)
     selected.update(m_nether_map_floor_id=template["id"], extend_id=content["id"])
-    mutate(context, lambda _, p: p["features"]["nether"]["data"]["run"].update(floors=data["floors"]))
+    mutate(context, lambda _, p: p["features"]["nether"]["data"]["nethers"]["1"]["run"].update(floors=data["floors"]))
     return selected
 
 
@@ -138,7 +138,7 @@ def test_nether_suspend_retries_same_floor_without_charging_entry(setup_gameplay
     assert nether(context)["status"] == 2
     second = call(context, "api/nether/start-battle", coordinate(floor))
     assert first["stage_detail"] != second["stage_detail"]
-    assert progress(context)["features"]["nether"]["data"]["free_entries"] == {"2026-10-31": 1}
+    assert progress(context)["features"]["nether"]["data"]["nethers"]["1"]["free_entries"] == {"2026-10-31": 1}
 
 
 def test_nether_shop_purchases_are_bound_to_floor_and_stock(setup_gameplay):
@@ -167,8 +167,8 @@ def test_nether_sphere_upgrade_costs_and_stale_level_rollback(setup_gameplay):
     sphere = next(row for row in catalog.rows("m_nether_spheres") if row["type"] == 1 and row["level"] == 1)
     costs = [row for row in catalog.rows("m_nether_sphere_costs") if row["m_nether_sphere_id"] == sphere["id"]]
     def seed(s, p):
-        for key in p["features"]["nether"]["data"]["points"]:
-            p["features"]["nether"]["data"]["points"][key] = 10000
+        for key in p["features"]["nether"]["data"]["nethers"]["1"]["points"]:
+            p["features"]["nether"]["data"]["nethers"]["1"]["points"][key] = 10000
         for cost in costs:
             if cost["content_type"] == 30:
                 put(s, "t_items", {"m_item_id": cost["content_id"]}, {"amount": 10000})
@@ -195,7 +195,7 @@ def test_nether_skip_ticket_consumption_and_code_draws(setup_gameplay, rare):
     response = call(context, "api/nether/skip", body, headers=headers)
     assert nether(context)["floor_level"] == 10
     assert bool(response["drops"]) == bool(rare)
-    assert progress(context)["features"]["nether"]["data"]["run"]["code_draws"] == (6 if rare else 3)
+    assert progress(context)["features"]["nether"]["data"]["nethers"]["1"]["run"]["code_draws"] == (6 if rare else 3)
     stable = snapshot(context)
     call(context, "api/nether/skip", body, headers=headers)
     assert snapshot(context) == stable
@@ -227,7 +227,7 @@ def test_nether_event_resolution_is_once(setup_gameplay):
     floor = choose(context, 4)
     call(context, "api/nether/update", coordinate(floor))
     mutate(context, lambda s, p: (s["records"]["t_nethers"]["up"][0].update(nether_gold=100000, treasure_key=100),
-           p["features"]["nether"]["data"]["run"].update(hp={k: 700 for k in p["features"]["nether"]["data"]["run"]["hp"]})))
+           p["features"]["nether"]["data"]["nethers"]["1"]["run"].update(hp={k: 700 for k in p["features"]["nether"]["data"]["nethers"]["1"]["run"]["hp"]})))
     body = {**coordinate(floor), "select_number": 1, "m_nether_code_id": 0}
     response = call(context, "api/nether/update-event", body)
     assert response["t_nether_map_floor"] is None
