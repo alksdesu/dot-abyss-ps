@@ -136,6 +136,8 @@ public sealed class LocalTextMatcher
     private MatchResult FindTemplate(string text, Stopwatch clock)
     {
         string result = null;
+        int specificity = 0;
+        bool conflict = false;
         int count = 0;
         var node = _prefixes;
         for (int offset = 0; ; offset++)
@@ -157,15 +159,23 @@ public sealed class LocalTextMatcher
                 }
                 if (translated == null)
                     continue;
-                if (result != null && result != translated)
-                    return MatchResult.Conflict;
-                result = translated;
+                if (result != null && template.Specificity == specificity)
+                {
+                    conflict |= result != translated;
+                }
+                else if (template.Specificity > specificity)
+                {
+                    // The template with more fixed text describes the line more closely than a general one.
+                    result = translated;
+                    specificity = template.Specificity;
+                    conflict = false;
+                }
             }
             if (offset == text.Length || !node.Children.TryGetValue(text[offset], out var child))
                 break;
             node = child;
         }
-        return result == null ? MatchResult.Missing : new MatchResult(result);
+        return result == null ? MatchResult.Missing : conflict ? MatchResult.Conflict : new MatchResult(result);
     }
 
     private static CompiledTemplate Compile(string source, string target, LocalTemplateKind kind)
@@ -209,7 +219,7 @@ public sealed class LocalTextMatcher
         pattern.Append(Regex.Escape(source.Substring(offset))).Append("\\z");
         string prefix = source.Substring(0, sourceTokens[0].Start);
         string suffix = source.Substring(offset);
-        return new CompiledTemplate(pattern.ToString(), prefix, suffix, sourceTokens, targetTokens, target);
+        return new CompiledTemplate(pattern.ToString(), prefix, suffix, source.Length - sourceTokens.Sum(token => token.Length), sourceTokens, targetTokens, target);
     }
 
     private static List<Token> ReadTokens(string text, LocalTemplateKind kind)
@@ -397,9 +407,11 @@ public sealed class LocalTextMatcher
         private readonly string _target;
         public readonly string Prefix;
         public readonly string Suffix;
+        public readonly int Specificity;
 
-        public CompiledTemplate(string pattern, string prefix, string suffix, List<Token> sourceTokens, List<Token> targetTokens, string target)
+        public CompiledTemplate(string pattern, string prefix, string suffix, int specificity, List<Token> sourceTokens, List<Token> targetTokens, string target)
         {
+            Specificity = specificity;
             _expression = new Lazy<Regex>(() => new Regex(pattern, RegexOptions.CultureInvariant, RegexTimeout));
             Prefix = prefix;
             Suffix = suffix;

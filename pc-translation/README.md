@@ -43,6 +43,7 @@
 
 第一条列出主表缺口，第二条列出剧情台词、说话人名和开场标题的缺口，都只出报告。加上 `--translate` 才会调用接口补译：密钥放在环境变量 `DEEPSEEK_API_KEY` 里（变量名、接口地址和模型可用 `--key-variable`、`--endpoint`、`--model` 更换，接口需兼容 OpenAI 的 chat completions），`--only` 可限定字典或脚本。
 
+- 第一条同时检查客户端自带的界面文字表（按钮、弹窗与提示，写入 `overrides/ui_texts`），并在 `unmapped_fields` 列出有日文但尚未登记到 `mapping-overrides.json` 的主表字段；登记之后才会计入缺口。
 - 主表补译写入 `overrides/<字典>/zh_Hant.json`，剧情补译写入 `novels/<脚本>/zh_Hant.json`，安装时并入本地缓存；上游已有的条目始终优先。
 - 译文通过检查才会保存：占位符、数字、富文本标签与换行必须对得上；不得残留假名，汉字须是繁体字形；剧情台词去掉注音只留正文、全角数字改写、不整句加引号、拖长音和引号用中文标点。
 - `spellings.json` 是统一用字表（如「妳」写作「你」），跟随上游译文的用字。

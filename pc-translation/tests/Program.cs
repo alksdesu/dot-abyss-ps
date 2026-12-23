@@ -105,6 +105,13 @@ Miss(generic, "攻撃力が大量上昇する");
 
 var ambiguity = Matcher(LocalTemplateKind.Indexed, ("攻撃{0}", "攻擊{0}"), ("攻撃{1}", "傷害{1}"));
 Miss(ambiguity, "攻撃20");
+foreach (var ordered in new[] { new[] { 0, 1 }, new[] { 1, 0 } })
+{
+    var pairs = new[] { ("ランク{0}の{1}を獲得", "獲得{0}階{1}"), ("ランク{0}の剣を獲得", "獲得{0}階長劍") };
+    var specific = Matcher(LocalTemplateKind.Indexed, pairs[ordered[0]], pairs[ordered[1]]);
+    Match(specific, "ランク5の剣を獲得", "獲得5階長劍");
+    Match(specific, "ランク5の弓を獲得", "獲得5階弓");
+}
 var normalizedConflict = Matcher(LocalTemplateKind.Indexed, ("攻撃\r\n防御", "譯文甲"), ("攻撃\n防御", "譯文乙"));
 Miss(normalizedConflict, "攻撃\n防御");
 var changedIdentity = Matcher(LocalTemplateKind.Indexed, ("攻撃{0:P0}", "攻擊{0:N0}"));

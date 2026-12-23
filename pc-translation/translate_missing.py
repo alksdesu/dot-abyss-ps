@@ -19,6 +19,7 @@ import msgpack
 from dotabyss_ps.release_manifest import default_data_dir, default_schema_path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from interface_texts import interface_texts  # noqa: E402
 from novel_scripts import JAPANESE, PLAYER, headings, spoken, staged_scripts  # noqa: E402
 from translation_overlays import (KANA, LANGUAGE, MARKS, TAGS, corner_quotes, dictionary_path, extend_mapping, read_json,  # noqa: E402
                                   require_traditional, validate_novel, validate_translation)
@@ -32,6 +33,7 @@ WORDING = INTEGRATION / "wording.json"
 REFERENCE = ROOT.parent / "reference"
 NAMES = "names"
 TITLES = "titles"
+INTERFACE = "ui_texts"
 KATAKANA_WORD = "ァ-ヺー"
 TERM_LENGTH = 14
 TERMS = 80
@@ -279,6 +281,32 @@ def mapped_text():
                     yield targets, row[index]
 
 
+def unmapped_fields():
+    schema, tables = master()
+    mapped = {snake(table): fields for table, fields in mapping().items()}
+    result = {}
+    for name in sorted(set(schema) & set(tables)):
+        for index, column in enumerate(schema[name]):
+            if name != "m_ng_words" and column["name"] not in mapped.get(name, {}):
+                texts = {row[index] for row in tables[name] if isinstance(row[index], str) and JAPANESE.search(row[index])}
+                if texts:
+                    result[f"{name}.{column['name']}"] = len(texts)
+    return result
+
+
+def line_breaks(text):
+    # The plugin treats every spelling of a line break as one, and two translations of one line cancel each other.
+    return text.replace("\\r\\n", "\n").replace("\\n", "\n").replace("\r\n", "\n").replace("\r", "\n")
+
+
+def interface_gaps(dictionaries, texts):
+    names = {path.parent.name for root in (dictionaries.upstream, OVERRIDES) for path in root.glob(f"*/{LANGUAGE}.json")
+             if path.parent.name in (NAMES, TITLES, INTERFACE) or path.parent.name.startswith("m_") and path.parent.name != "m_ng_words"}
+    known = {line_breaks(source) for name in names for source in dictionaries.get(name)}
+    gap = list({line_breaks(text): text for text in reversed(texts) if line_breaks(text) not in known}.values())[::-1]
+    return {INTERFACE: gap} if gap else {}
+
+
 def missing(dictionaries):
     result = {}
     for targets, source in mapped_text():
@@ -515,9 +543,11 @@ def main():
         tasks = [master_task(dictionaries, labels, spellings, habits), novel_task(dictionaries, lines, spellings)]
         report = {"scripts": len(lines), "speaker_names": len(labels.get(NAMES, ())), "titles": len(labels.get(TITLES, ()))}
     else:
-        pending = {name: sources for name, sources in missing(dictionaries).items() if arguments.only is None or name in arguments.only}
+        gaps = {**missing(dictionaries), **interface_gaps(dictionaries, interface_texts(default_data_dir()))}
+        pending = {name: sources for name, sources in gaps.items() if arguments.only is None or name in arguments.only}
         tasks = [master_task(dictionaries, pending, spellings, habits)]
-        report = {"dictionaries": {name: len(sources) for name, sources in sorted(pending.items(), key=lambda item: -len(item[1]))}}
+        report = {"dictionaries": {name: len(sources) for name, sources in sorted(pending.items(), key=lambda item: -len(item[1]))},
+                  "unmapped_fields": unmapped_fields()}
     report.update(tasks[-1].summary())
     if not arguments.translate:
         print(json.dumps(report, ensure_ascii=False, indent=2))

@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -98,7 +99,7 @@ def test_supplemental_master_bindings_match_native_schema():
     schema = overlays.read_json(default_schema_path(ROOT))["tables"]
     for table, fields in overlays.read_json(ROOT / "pc-translation/mapping-overrides.json").items():
         for field, dictionary in fields.items():
-            native = next(row for row in schema[dictionary] if row["name"] == field)
+            native = next(row for row in schema[re.sub(r"(?<!^)(?=[A-Z])", "_", table).lower()] if row["name"] == field)
             assert native["type"] == "string"
 
 

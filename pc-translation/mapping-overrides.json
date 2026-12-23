@@ -25,5 +25,77 @@
   "MNetherCodeLevelEffects": {
     "name": "m_nether_codes",
     "description": "m_nether_codes"
+  },
+  "MEventSpeedrunQuests": {
+    "name": "m_event_speedrun_quests"
+  },
+  "MEventSpeedrunQuestRestricts": {
+    "description": "m_event_speedrun_quest_restricts"
+  },
+  "MEventHuntQuests": {
+    "name": "m_event_hunt_quests"
+  },
+  "MEventHuntQuestRestricts": {
+    "description": "m_event_hunt_quest_restricts"
+  },
+  "MEventDisasterQuests": {
+    "name": "m_event_disaster_quests"
+  },
+  "MEventDisasterQuestRestricts": {
+    "description": "m_event_disaster_quest_restricts"
+  },
+  "MEventCommissionSuppliedItemOverviews": {
+    "text": "m_event_commission_supplied_item_overviews",
+    "supply_item_empty_text": "m_event_commission_supplied_item_overviews",
+    "supply_item_empty_short_text": "m_event_commission_supplied_item_overviews"
+  },
+  "MEventBossTickets": {
+    "name": "m_event_boss_tickets",
+    "flavor_text": "m_event_boss_tickets"
+  },
+  "MEventBonusQuestStages": {
+    "name": "m_event_bonus_quest_stages"
+  },
+  "MTryoutQuests": {
+    "name": "m_tryout_quests"
+  },
+  "MTrainingCenterTopCharacters": {
+    "serif": "m_training_center_top_characters"
+  },
+  "MSkinGachas": {
+    "name": "m_skin_gachas",
+    "description": "m_skin_gachas"
+  },
+  "MSideStoryStages": {
+    "name": "m_side_story_stages"
+  },
+  "MSideStoryTopCharacters": {
+    "serif": "m_side_story_top_characters"
+  },
+  "MRecollectionQuests": {
+    "name": "m_recollection_quests"
+  },
+  "MSideStories": {
+    "name": "m_side_stories"
+  },
+  "MNovelSideStories": {
+    "title": "m_novel_side_stories",
+    "description": "m_novel_side_stories"
+  },
+  "MEventWorldRaidQuests": {
+    "name": "m_event_world_raid_quests"
+  },
+  "MEventTrainingStages": {
+    "name": "m_event_training_stages"
+  },
+  "MBattleSituations": {
+    "end_description": "m_battle_situations"
+  },
+  "MAbnormalConditionIdentifiers": {
+    "name": "m_abnormal_condition_types",
+    "description": "m_abnormal_condition_types"
+  },
+  "MDegrees": {
+    "flavor_text": "m_degrees"
   }
 }

@@ -278,6 +278,29 @@ def test_supplements_the_rules_refuse_count_as_missing_and_become_drafts(tmp_pat
     assert tool.glossary(dictionaries) == [("ローザ", "羅莎"), ("ヒルダ", "希爾達"), ("ポーションの瓶", "藥水瓶")]
 
 
+def test_interface_wording_is_missing_only_when_no_dictionary_has_it(tmp_path, monkeypatch):
+    upstream, overrides = tmp_path / "upstream", tmp_path / "overrides"
+    write(upstream / "ui_texts/zh_Hant.json", {"購入する": "購買"})
+    write(overrides / "m_items/zh_Hant.json", {"薬草": "藥草"})
+    monkeypatch.setattr(tool, "OVERRIDES", overrides)
+    dictionaries = tool.Dictionaries()
+    dictionaries.upstream = upstream
+    assert tool.interface_gaps(dictionaries, ["購入する", "薬草", "移動する"]) == {"ui_texts": ["移動する"]}
+    assert tool.interface_gaps(dictionaries, ["薬草"]) == {}
+    write(upstream / "ui_texts/zh_Hant.json", {"確認\\nしますか": "確認嗎\\n？"})
+    dictionaries.forget(["ui_texts"])
+    assert tool.interface_gaps(dictionaries, ["確認\nしますか", "戻る\\nか", "戻る\nか"]) == {"ui_texts": ["戻る\\nか"]}
+
+
+@pytest.mark.parametrize("source, shown", [
+    ("'あと'dd'日'hh'時間'mm'分'", "あと{0}日{1}時間{2}分"), ("yyyy年MM月dd日HH:mmに解放", "{0}年{1}月{2}日{3}:{4}に解放"),
+    ("あと{0}回", "あと{0}回"), ("<color=#4cf37b>移動する</color>", "<color=#4cf37b>移動する</color>")])
+def test_time_formats_become_numbered_templates(source, shown):
+    from interface_texts import displayed
+
+    assert displayed(source) == shown
+
+
 def test_speakers_and_headings_without_a_translation_are_listed_once(tmp_path, monkeypatch):
     upstream, overrides = tmp_path / "upstream", tmp_path / "overrides"
     write(upstream / "names/zh_Hant.json", {"ローザ": "羅莎"})

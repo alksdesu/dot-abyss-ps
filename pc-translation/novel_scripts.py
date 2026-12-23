@@ -11,19 +11,23 @@ JAPANESE = re.compile(r"[\u3040-\u30ff\u4e00-\u9fff]")
 PLAYER = "<user>"
 
 
-def staged_scripts(data_dir: Path, only=None):
+def staged_bundles(data_dir: Path, pattern, accept=lambda match: True):
     import UnityPy
 
     assets = Path(data_dir) / "assets"
     revision = json.loads((assets / "active.json").read_text(encoding="utf-8"))["revision"]
     entries = json.loads((assets / "manifests" / (revision + ".json")).read_text(encoding="utf-8"))["entries"]
     for path, entry in sorted(entries.items()):
-        match = SCRIPT.search(path)
-        if not match or only is not None and match.group(1) not in only:
-            continue
-        for item in UnityPy.load((assets / "blobs" / entry["sha256"]).read_bytes()).objects:
-            if item.type.name == "TextAsset":
-                yield match.group(1), item.read().m_Script
+        match = pattern.search(path)
+        if match and accept(match):
+            for item in UnityPy.load((assets / "blobs" / entry["sha256"]).read_bytes()).objects:
+                yield match, item
+
+
+def staged_scripts(data_dir: Path, only=None):
+    for match, item in staged_bundles(data_dir, SCRIPT, lambda match: only is None or match.group(1) in only):
+        if item.type.name == "TextAsset":
+            yield match.group(1), item.read().m_Script
 
 
 def headings(script: str) -> list[str]:
