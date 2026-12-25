@@ -273,6 +273,30 @@ def test_encounter_supply_purchase_cost_limit_and_request_replay(setup_gameplay)
     assert snapshot(context) == before
 
 
+def test_guided_coaching_clears_without_the_boss_but_mock_battles_do_not(setup_gameplay):
+    context = setup_gameplay
+    prepare(context, chapters=True)
+    quests = table(context, "m_coaching_quests")
+    guided = [row for row in quests if row["m_fixed_party_id"]]
+    mock = next(row for row in quests if not row["m_fixed_party_id"])
+    assert guided
+    call(context, "api/training-center")
+    edit(context, lambda state, _: [row.update(status=2) for row in state["records"]["t_coaching_quests"]["up"]])
+
+    def attempt(quest, party_no, status):
+        call(context, "api/training-center/coaching/start-quest", {"m_coaching_quest_id": quest["id"], "party_no": party_no})
+        body = victory(context)
+        body["stage_results"]["destroyed_enemies"].remove(active(context)["stage_detail"]["boss_enemy"]["sid"])
+        body["stage_results"]["drop_items"] = []
+        return call(context, "api/training-center/coaching/clear-quest", body, expected=status)
+
+    for quest in guided:
+        assert attempt(quest, 0, 200)["first_rewards"]
+        assert active(context) is None
+    attempt(mock, 1, 409)
+    assert active(context)["quest_id"] == mock["id"]
+
+
 @pytest.mark.parametrize("kind,master", [("coaching", "m_coaching_quests"), ("recollection", "m_recollection_quests"),
                                          ("tryout", "m_tryout_quests"), ("encounter", "m_encounter_quests"),
                                          ("union", "m_union_request_stages")])

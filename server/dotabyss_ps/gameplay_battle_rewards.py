@@ -138,7 +138,7 @@ def character_damages(value):
             for entry in entries]
 
 
-def validate_stage_results(stage, result, stage_type, *, time_limit=86400, result_schema=None):
+def validate_stage_results(stage, result, stage_type, *, time_limit=86400, result_schema=None, boss_required=True):
     if result_schema not in (None, "exploration", "disaster"):
         raise GameplayError("Unsupported battle result schema", 400, 4007)
     exploration_fields = result_schema == "exploration" or result_schema is None and stage_type in (1, 3)
@@ -203,7 +203,7 @@ def validate_stage_results(stage, result, stage_type, *, time_limit=86400, resul
         if exploration_fields and normalized["passed_floor_parts"]:
             raise GameplayError("Defence battle has no dungeon floor parts", 400, 4007)
         boss = stage.get("boss_enemy")
-        if boss is None or boss["sid"] not in killed:
+        if boss is None or boss_required and boss["sid"] not in killed:
             raise GameplayError("Battle boss has not been defeated")
     allowed_drops = {drop for sid in killed for drop in enemies[sid]["drops"]}
     allowed_drops.update(drop for sid, source in resources.items()
@@ -261,6 +261,11 @@ def first_rewards(game, session):
     return displayed
 
 
+def is_guided_coaching(game, session):
+    """The client ends a coaching quest with a fixed party once its lesson is done, with the boss still standing."""
+    return session["kind"] == "coaching" and bool(game.catalog.get("m_coaching_quests", session["battle_id"])["m_fixed_party_id"])
+
+
 def settle_battle(game, session, stage_results):
     digest = operation_digest("battle-result", "POST", stage_results)
     previous = session.get("settlement")
@@ -273,7 +278,8 @@ def settle_battle(game, session, stage_results):
     definition = game.catalog.get(mode.master, session["battle_id"]) if "time_limit" not in session else {}
     result = validate_stage_results(stage, stage_results, session["stage_type"],
                                     time_limit=session.get("time_limit", definition.get("time_limit", 86400)),
-                                    result_schema=session.get("result_schema", mode.result_schema))
+                                    result_schema=session.get("result_schema", mode.result_schema),
+                                    boss_required=not is_guided_coaching(game, session))
     rewards = []
     for sid in result["drop_items"]:
         reward = session["reward_index"].get(str(sid))

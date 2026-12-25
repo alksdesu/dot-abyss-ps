@@ -114,11 +114,12 @@ def clear(game, body, kind):
     route_path = f"api/training-center/{kind}/clear-quest"
     digest = operation_digest(route_path, "POST", body)
     data = battle_state(game)
-    if data["last_result"] is not None and data["last_result"]["digest"] == digest:
-        return copy.deepcopy(data["last_result"]["response"])
     session = data["active"]
     if session is None or session["kind"] != kind:
+        if data["last_result"] is not None and data["last_result"]["digest"] == digest:
+            return copy.deepcopy(data["last_result"]["response"])
         raise GameplayError("No matching training battle is active")
+    # A lesson finished without a kill names no entity, so an equal result can belong to a new battle.
     status = rows(game.state, "t_statuses")[0]
     before_exp, before_gold = status["character_exp"], status["gold"]
     result = settle_battle(game, session, body["stage_results"])["battle_result"]
