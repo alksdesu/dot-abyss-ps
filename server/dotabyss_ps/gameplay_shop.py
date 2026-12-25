@@ -130,6 +130,16 @@ def lineup_payment(game, definition):
     return min(payments, key=lambda r: r["id"]) if payments else None
 
 
+def finished_payment(game, definition):
+    """分步礼包全部买完后的最后一步；未买完或不是分步礼包时返回 None。"""
+    steps = [r for r in game.catalog.rows("m_payment_lineup_steps") if r["m_payment_lineup_id"] == definition["id"]]
+    upcoming = shop_data(game)["steps"].get(str(definition["id"]), 0)
+    if not steps or upcoming <= max(r["step"] for r in steps):
+        return None
+    last = max(steps, key=lambda r: r["step"])
+    return next((r for r in platform_payments(game, 1, definition["id"]) if r["id"] == last["m_payment_id"]), None)
+
+
 def payment_lineup(game, payment):
     steps = [r for r in game.catalog.rows("m_payment_lineup_steps") if r["m_payment_id"] == payment["id"]]
     if len(steps) > 1:
@@ -229,10 +239,12 @@ def listing(game, body):
             continue
         if not available(definition, game.now) or definition["m_payment_category_id"] not in categories:
             continue
-        payment = lineup_payment(game, definition)
+        # 客户端不会清掉列表里消失的分步礼包，买完后仍要列出
+        finished = finished_payment(game, definition)
+        payment = finished or lineup_payment(game, definition)
         if payment:
             commons.append({"m_payment_lineup_id": definition["id"], "payment_count": count_entry(game, payment, definition["available_type"])["count"],
-                            "end_at": definition["end_at"], "is_new": int(definition["id"] not in data["read_common"])})
+                            "end_at": definition["end_at"], "is_new": int(finished is None and definition["id"] not in data["read_common"])})
     subscriptions = []
     for definition in game.catalog.rows("m_payment_subscriptions"):
         if not platform_payments(game, 4, definition["id"]):

@@ -27,7 +27,7 @@ from .gameplay_library import LIBRARY_ROUTES, sync_novels
 from .gameplay_party import PARTY_ROUTES
 from .gameplay_party_state import ensure_party, validate_layout, write_layout
 from .gameplay_party_edit import PARTY_EDIT_ROUTES
-from .gameplay_idle import IDLE_ROUTES, world as prepare_idle_world, initialize_assignment, reconcile, replay_response as replay_idle_response
+from .gameplay_idle import IDLE_ROUTES, client_records, world as prepare_idle_world, initialize_assignment, reconcile, replay_response as replay_idle_response
 from .gameplay_effects import settle_before_effect_change
 from .gameplay_skin_bonds import reconcile_skin_bonds
 from .gameplay_tavern import TAVERN_ROUTES
@@ -248,7 +248,7 @@ class Gameplay:
         return self.client_response(response)
 
     def client_response(self, response):
-        records = project_special_records(self, response.get("records", {}))
+        records = client_records(project_special_records(self, response.get("records", {})))
         # A replayed receipt can hold notification lists that were stored empty.
         return {**response, "records": records, "notifies": occurred(response.get("notifies"))}
 

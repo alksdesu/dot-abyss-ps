@@ -8,7 +8,7 @@ from dotabyss_ps.gameplay_battle_notifications import battle_notifications
 from dotabyss_ps.gameplay_catalog import GameplayCatalog
 from dotabyss_ps.gameplay_effects import settle_before_effect_change, vip_bonus
 from dotabyss_ps.gameplay_idle import (
-    assign, encounter_capacity, party_edit, progress, receive, reconcile, status, world,
+    assign, client_records, encounter_capacity, ends_at, party_edit, progress, receive, reconcile, settle, status, time_limit, world,
 )
 from dotabyss_ps.gameplay_records import find, put, rows
 from dotabyss_ps.gameplay_shop import purchase, vip_record
@@ -46,21 +46,24 @@ def test_purchase_refreshes_vip_duration_without_opening_exploration(game, dispa
     purchase(game, 80001)
     duration = game.rules["idle_max_seconds"] + vip_bonus(game, 2)
     assert duration > 13 * 3600
-    assert status(game)["explorable_duration"] == duration
+    assert time_limit(game) == duration
+    assert status(game)["explorable_duration"] == game.rules["idle_max_seconds"]
     if relation is None:
         assert not rows(game.state, "t_idle_exploration_party_relations")
         return
-    assert relation["exploring_stop_at"] == (NOW + timedelta(seconds=duration)).isoformat()
+    assert relation["exploring_stop_at"] == ""
+    assert ends_at(game) == NOW + timedelta(seconds=duration)
     game.now = NOW + timedelta(hours=13)
     receive(game, {})
     assert relation["last_drop_at"] == game.now.isoformat()
     assert status(game)["exploring_state"] == 1
+    assert status(game)["exploring_start_at"] == game.now.isoformat()
     assert receive(game, {})["grant_gold"] == 0
 
 
 def test_vip_increase_does_not_restart_a_dispatch_that_already_stopped(game):
     relation = dispatch(game)
-    stopped_at = relation["exploring_stop_at"]
+    stopped_at = ends_at(game).isoformat()
     game.now = NOW + timedelta(hours=13)
     purchase(game, 80001)
     assert relation["exploring_stop_at"] == stopped_at
@@ -168,3 +171,64 @@ def test_vip_notification_requires_an_actual_rank_increase(game):
         {"before_vip_rank": 0, "after_vip_rank": 5}]
     assert battle_notifications(after, after, game.catalog) is None
     assert battle_notifications(after, before, game.catalog) is None
+
+
+def test_earlier_saves_recover_the_start_from_their_planned_end(game):
+    relation = dispatch(game)
+    game.now = NOW + timedelta(hours=5)
+    receive(game, {})
+    planned = game.now + timedelta(seconds=time_limit(game))
+    relation["exploring_stop_at"] = planned.isoformat()
+    status(game).update(exploring_start_at=(NOW - timedelta(days=12)).isoformat(), explorable_duration=time_limit(game))
+    game.now += timedelta(seconds=1800)
+    settle(game)
+    assert ends_at(game) == planned and relation["exploring_stop_at"] == ""
+    assert status(game)["exploring_state"] == 1
+    assert receive(game, {})["grant_gold"] == 166 * 2
+
+
+def test_stopped_dispatch_of_an_earlier_save_keeps_its_rewards(game):
+    relation = dispatch(game)
+    relation["exploring_stop_at"] = (NOW + timedelta(hours=1)).isoformat()
+    game.now = NOW + timedelta(hours=9)
+    settle(game)
+    assert relation["exploring_stop_at"] == (NOW + timedelta(hours=1)).isoformat()
+    assert status(game)["exploring_state"] == 5
+    assert receive(game, {})["grant_gold"] == 166 * 4
+    assert relation["exploring_stop_at"] == "" and status(game)["exploring_start_at"] == game.now.isoformat()
+
+
+def test_parties_share_one_timer_and_wait_for_the_rewards_once_full(game):
+    set_capacity_research(game, 1)
+    dispatch(game)
+    game.now = NOW + timedelta(hours=2)
+    party_edit(game, {"party_no": 2, "characters": [{"position_no": 1, "t_character_id": 2, "t_weapon_id": 0}]})
+    game.state["records"]["t_idle_exploration_map_areas"]["up"].append(
+        {"id": 99, "m_idle_exploration_map_area_id": 102, "user_id": game.user_id, "difficulty": 1, "last_sortie_party_no": 0})
+    assign(game, {"party_no": 2, "assign_to": 102})
+    assert status(game)["exploring_start_at"] == NOW.isoformat()
+    game.now = NOW + timedelta(seconds=time_limit(game))
+    world(game)
+    assert status(game)["exploring_state"] == 5
+    assign(game, {"party_no": 2, "assign_to": 0})
+    game.now += timedelta(hours=3)
+    assign(game, {"party_no": 2, "assign_to": 102})
+    second = find(game.state, "t_idle_exploration_party_relations", party_no=2)
+    assert status(game)["exploring_state"] == 5 and second["exploring_stop_at"]
+    pending = copy.deepcopy(progress(game)["pending"])
+    game.now += timedelta(hours=1)
+    world(game)
+    assert progress(game)["pending"] == pending
+    receive(game, {})
+    assert status(game)["exploring_state"] == 1 and second["exploring_stop_at"] == ""
+
+
+def test_client_receives_a_stop_time_only_after_the_party_stopped(game):
+    dispatch(game)
+    records = client_records(game.state["records"])
+    assert "exploring_stop_at" not in records["t_idle_exploration_party_relations"]["up"][0]
+    assert game.state["records"]["t_idle_exploration_party_relations"]["up"][0]["exploring_stop_at"] == ""
+    game.now = NOW + timedelta(seconds=time_limit(game))
+    settle(game)
+    records = client_records(game.state["records"])
+    assert records["t_idle_exploration_party_relations"]["up"][0]["exploring_stop_at"] == game.now.isoformat()

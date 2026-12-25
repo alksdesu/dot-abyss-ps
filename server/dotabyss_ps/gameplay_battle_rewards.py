@@ -17,6 +17,7 @@ from .gameplay_statistics import record
 RESULT_FIELDS = {"play_time", "destroyed_enemies", "drop_items", "mana_gem_count", "top_fc_damage", "average_fps", "character_damages"}
 DUNGEON_RESULT_FIELDS = {"total_damage", "passed_floor_parts", "clear_rank"}
 STRUCTURED_RESULT_FIELDS = {"destroyed_enemies", "drop_items", "passed_floor_parts", "character_damages"}
+PARTY_FALL_CLEARS = 1
 
 
 def stage_entities(stage):
@@ -158,7 +159,7 @@ def validate_stage_results(stage, result, stage_type, *, time_limit=86400, resul
     drops = {row["sid"]: row for row in stage.get("drops", [])}
     if set(normalized["drop_items"]) - drops.keys():
         raise GameplayError("Battle result references drops outside this session", 400, 4007)
-    passed = set()
+    passed, reached = set(), set()
     if exploration_fields:
         floor_parts = result["passed_floor_parts"]
         if floor_parts is None and stage_type == 2:
@@ -172,7 +173,14 @@ def validate_stage_results(stage, result, stage_type, *, time_limit=86400, resul
         passed = set(normalized["passed_floor_parts"])
         if not passed or passed - floors.keys():
             raise GameplayError("Battle result references invalid floor parts", 400, 4007)
-        for sid, floor in floors.items():
+        reached = set(passed)
+        for position, (sid, floor) in enumerate(floors.items(), 1):
+            # The client clears such a floor when the party falls there, without listing it as passed.
+            if floor.get("clear_type") == PARTY_FALL_CLEARS and sid not in passed:
+                if passed.intersection(list(floors)[position:]):
+                    raise GameplayError("Battle result continues past the floor where the party fell", 400, 4007)
+                reached.add(sid)
+                break
             targets = [enemy for group in floor["enemy_groups"] for enemy in group["enemies"]]
             if targets and not floor["fork_group_no"] and sid not in passed:
                 raise GameplayError("Required battle floor has not been completed")
@@ -186,7 +194,7 @@ def validate_stage_results(stage, result, stage_type, *, time_limit=86400, resul
                 raise GameplayError("Required enemy defeat count has not been reached")
             if targets and not required and not count and set(targets) - killed:
                 raise GameplayError("Battle floor still contains undefeated enemies")
-        if any(associations.get(("enemy", sid), 0) not in passed for sid in killed):
+        if any(associations.get(("enemy", sid), 0) not in reached for sid in killed):
             raise GameplayError("Defeated enemy belongs to an unvisited floor", 400, 4007)
     else:
         if exploration_fields and normalized["passed_floor_parts"]:
@@ -196,7 +204,7 @@ def validate_stage_results(stage, result, stage_type, *, time_limit=86400, resul
             raise GameplayError("Battle boss has not been defeated")
     allowed_drops = {drop for sid in killed for drop in enemies[sid]["drops"]}
     allowed_drops.update(drop for sid, source in resources.items()
-                         if not floors or associations.get(("resource", sid), 0) in passed for drop in source["drops"])
+                         if not floors or associations.get(("resource", sid), 0) in reached for drop in source["drops"])
     treasure_floors = {sid: floor["role_option"]["treasure_battle"] for sid, floor in floors.items()
                        if floor.get("role_option", {}).get("treasure_battle") is not None}
     if treasure_floors:

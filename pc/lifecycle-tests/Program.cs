@@ -2,6 +2,7 @@ using DotAbyss.Local.Pc;
 using Project.Common;
 using Project.IdleExploration;
 using Project.Outgame;
+using Project.User;
 using GameToken = Il2CppSystem.Threading.CancellationToken;
 using GameSource = Il2CppSystem.Threading.CancellationTokenSource;
 
@@ -20,7 +21,8 @@ IdleExplorationLifecyclePatches.Install((owner, method, parameters, patchOwner, 
         "Every registered callback exists");
     hooks.Add((owner, method, parameters, postfix));
 });
-Check(hooks.Count == 3 && hooks.All(hook => !hook.Postfix), "Guard and cancellation hooks run before native methods");
+Check(hooks.Count == 5 && hooks.Where(hook => hook.Postfix).Select(hook => hook.Owner).SequenceEqual(new[] { typeof(IdleExplorationStatusesDataStore) }),
+    "Only the status observer runs after its native method");
 Check(hooks.Any(hook => hook.Owner == typeof(CharaContainer) && hook.Method == "SetAttachment"
     && hook.Parameters.SequenceEqual(new[] { typeof(CharacterAttachmentAssetData) })), "Shared attachment signature is exact");
 Check(hooks.Any(hook => hook.Owner == typeof(IdleExplorationStageView) && hook.Method == "UpdateView"
@@ -73,6 +75,23 @@ var failing = new GameSource { CancelError = new InvalidOperationException("call
 IdleExplorationLifecyclePatches.Destroy(new IdleExplorationStageView { _cts = failing });
 Check(failing.CancelCalls == 1, "Cancellation callback failure does not abort native cleanup");
 Check(Plugin.Messages.Any(message => message.Contains("InvalidOperationException")), "Cleanup failure has a bounded diagnostic");
+
+bool Raised(int before, int after, int expected)
+{
+    var model = new ExplorationLvUpPopupModel { Before = before, After = after };
+    return IdleExplorationLifecyclePatches.LevelUp(model) && model.Before == expected;
+}
+var levels = new IdleExplorationStatusesDataStore();
+IdleExplorationLifecyclePatches.StatusApplied(levels);
+Check(!Raised(0, 0, 0), "An omitted level change opens nothing");
+levels.DataList.Add(3);
+IdleExplorationLifecyclePatches.StatusApplied(levels);
+levels.DataList[0] = 5;
+IdleExplorationLifecyclePatches.StatusApplied(levels);
+Check(Raised(5, 5, 3), "A level gained before the page opens is announced from the last level shown");
+Check(!Raised(5, 5, 5), "An unchanged level opens nothing");
+Check(Raised(5, 6, 5), "The next level is announced once");
+Check(!Raised(6, 4, 6) && Raised(4, 5, 4), "A lowered level resets the comparison");
 
 Plugin.Active = false;
 var inactiveSource = new GameSource();

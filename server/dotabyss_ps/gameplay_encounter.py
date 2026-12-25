@@ -39,14 +39,18 @@ def prepare_encounters(game):
 
 
 def encounter_options(game, group_id, enemy_level):
-    options = [row for row in game.catalog.rows("m_idle_exploration_encounters") if row["group_id"] == group_id and row["weight"] > 0]
+    return tier_options([row for row in game.catalog.rows("m_idle_exploration_encounters") if row["group_id"] == group_id], enemy_level)
+
+
+def tier_options(entries, enemy_level):
+    options = [row for row in entries if row["weight"] > 0]
     # Reopened campaigns predate later level caps, so players past a group's last tier meet that tier.
     level = min(enemy_level, max((row["border_enemy_level_high"] for row in options), default=enemy_level))
     return [row for row in options if row["border_enemy_level_low"] <= level <= row["border_enemy_level_high"]]
 
 
 def settle_encounters(game):
-    from .gameplay_encounter_campaign import clip_expiration, generation_settings, register_encounter, settle_campaigns
+    from .gameplay_encounter_campaign import clip_expiration, generation_settings, override_interval, register_encounter, settle_campaigns
 
     if "m_encounter_quests" not in game.catalog.tables:
         return
@@ -61,7 +65,7 @@ def settle_encounters(game):
     if len(levels) != 1:
         raise GameplayError("Encounter level settings are missing", 503, 5036)
     level = levels[0]
-    from .gameplay_idle import encounter_capacity
+    from .gameplay_idle import LOG_ENCOUNTER, encounter_capacity, write_log
     capacity = encounter_capacity(game)
     for relation in rows(game.state, "t_idle_exploration_party_relations"):
         area = find(game.state, "t_idle_exploration_map_areas", m_idle_exploration_map_area_id=relation["m_idle_exploration_map_area_id"])
@@ -73,12 +77,12 @@ def settle_encounters(game):
             continue
         setting = max(settings, key=lambda row: row["difficulty"])
         rule = game.catalog.get("m_idle_exploration_encounter_rules", setting["m_idle_exploration_encounter_rule_id"])
-        interval = number(rule["encount_interval"], 1, 86400)
+        interval = number(override_interval(game) or rule["encount_interval"], 1, 86400)
         campaign = generation_settings(game, relation["m_idle_exploration_map_area_id"], rule, level["enemy_level"])
         if campaign:
             interval = campaign[1]
         cursor = parse_timestamp(relation["last_encount_at"])
-        end = min(game.now, parse_timestamp(relation["exploring_stop_at"]))
+        end = min(game.now, parse_timestamp(relation["exploring_stop_at"])) if relation["exploring_stop_at"] else game.now
         ticks = max(0, int((end - cursor).total_seconds()) // interval)
         if not ticks:
             continue
@@ -105,6 +109,8 @@ def settle_encounters(game):
                 "begin_at": occurred.isoformat(), "end_at": expires.isoformat()}, game.user_id)
             if campaign:
                 register_encounter(game, created, campaign[0])
+            write_log(game, LOG_ENCOUNTER, party_no=relation["party_no"], m_encounter_quest_id=selected["m_encounter_quest_id"],
+                      m_idle_exploration_map_area_id=relation["m_idle_exploration_map_area_id"])
         relation["last_encount_at"] = (cursor + timedelta(seconds=ticks * interval)).isoformat()
 
 
@@ -121,6 +127,16 @@ def encounter(game, identifier, *, at=None):
     return row, game.catalog.get("m_encounter_quests", row["m_encounter_quest_id"])
 
 
+def remember_sortie(game, row, party_no):
+    from .gameplay_encounter_campaign import encounter_campaign_id
+
+    campaign_id = encounter_campaign_id(game, row)
+    record = (find(game.state, "t_encounter_campaigns", m_encounter_campaign_id=campaign_id) if campaign_id else
+              find(game.state, "t_idle_exploration_map_areas", m_idle_exploration_map_area_id=row["m_idle_exploration_map_area_id"]))
+    if record is not None:
+        record["last_sortie_party_no"] = party_no
+
+
 def start(game, body):
     from .gameplay_campaign_missions import mission_campaign_id
     from .gameplay_encounter_campaign import supply_capacity
@@ -134,12 +150,15 @@ def start(game, body):
     context = (active["context"] if active is not None and active["kind"] == "encounter"
                and active["context"].get("encounter_id") == identifier else
                {"encounter_id": identifier, "mission_campaign_id": mission_campaign_id(game, row)})
-    return create_session(game, definition, kind="encounter", quest_id=definition["id"],
-                          party_no=number(body["party_no"], 1, 10), context=context)
+    party_no = number(body["party_no"], 1, 10)
+    session = create_session(game, definition, kind="encounter", quest_id=definition["id"], party_no=party_no, context=context)
+    remember_sortie(game, row, party_no)
+    return session
 
 
 def finish(game, session, stage_results, *, update_skip_config=True):
     from .gameplay_encounter_campaign import record_clear
+    from .gameplay_idle import LOG_ENCOUNTER_CLEAR, write_log
 
     row, definition = encounter(game, session["context"]["encounter_id"], at=parse_timestamp(session["start_at"]))
     status = rows(game.state, "t_statuses")[0]
@@ -159,6 +178,8 @@ def finish(game, session, stage_results, *, update_skip_config=True):
             "skip_party_characters": [character["m_character_id"] for character in rows(game.state, "t_characters") if character["id"] in character_ids]}, game.user_id)
     rows(game.state, "t_idle_exploration_encounters").remove(row)
     record_clear(game, row, session=session, stage_results=stage_results)
+    write_log(game, LOG_ENCOUNTER_CLEAR, party_no=row["encount_party_no"], m_encounter_quest_id=definition["id"],
+              m_idle_exploration_map_area_id=row["m_idle_exploration_map_area_id"])
     record_statistic(game.progress, game.now, 150100)
     return result
 

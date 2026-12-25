@@ -165,7 +165,10 @@ def test_step_lineup_follows_its_mapping_and_never_repeats_completed_steps(setup
         with pytest.raises(GameplayError, match="current step"):
             purchase(game, identifier)
     assert shop_data(game)["steps"]["120001"] == 10
-    assert not any(row["m_payment_lineup_id"] == 120001 for row in listing(game, {})["categories"]["commons"])
+    shop = listing(game, {})
+    offered = next(row for row in shop["categories"]["commons"] if row["m_payment_lineup_id"] == 120001)
+    assert (offered["payment_count"], offered["is_new"]) == (1, 0)
+    assert next(row["step"] for row in shop["t_payment_lineup_steps"] if row["m_payment_lineup_id"] == 120001) == 9
 
 
 def test_legacy_purchase_after_midnight_is_not_granted_again_at_new_reset(setup_gameplay):

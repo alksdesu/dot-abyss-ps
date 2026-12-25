@@ -102,3 +102,17 @@ def test_locked_areas_empty_parties_and_bad_sequences_roll_back(setup_gameplay):
     call(c, "api/party/idle-exploration/assign", {"party_no": 1, "assign_to": 102}, expected=409)
     call(c, "api/idle-exploration", {"sequence": "1e10"}, expected=400)
     assert snapshot(c) == before
+
+
+def test_items_stay_usable_and_timer_restarts_after_the_rewards_are_full(setup_gameplay, monkeypatch):
+    c = setup_gameplay
+    initialize(c)
+    seed(c, items={60001: 2, 61001: 2})
+    advance(monkeypatch, 43200)
+    assert call(c, "api/idle-exploration/instant-item", {"m_item_id": 61001, "amount": 1})["receive_contents"][0]["amount"] == 166 * 4
+    response = call(c, "api/idle-exploration/boost", {"boosts": [{"party_no": 1, "use_items": [{"m_item_id": 60001, "amount": 1}]}]})
+    assert response["grant_gold"] == 166 * (48 + 4)
+    relation = response["records"]["t_idle_exploration_party_relations"]["up"][0]
+    current = response["records"]["t_idle_exploration_statuses"]["up"][0]
+    assert "exploring_stop_at" not in relation and current["exploring_state"] == 1
+    assert current["exploring_start_at"] == (NOW + timedelta(seconds=43200)).isoformat()

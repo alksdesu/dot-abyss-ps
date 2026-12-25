@@ -48,14 +48,22 @@ def test_research_unlocks_idle_party_capacity_and_mileage_bonus(setup_gameplay):
     assert records(c)["t_equipment_mileages"]["up"][0]["weapon_mileage"] == 102
 
 
-def test_vip_time_bonus_and_title_unlock_match_master_thresholds(setup_gameplay):
+def test_vip_time_bonus_and_title_unlock_match_master_thresholds(setup_gameplay, monkeypatch):
     c = setup_gameplay
+    initialize(c)
     call(c, "api/payment/grant/free", {"m_payment_id": 80001})
     call(c, "api/idle-exploration", {"sequence": ""})
     catalog = GameplayCatalog(c.tables, c.schema)
     points = records(c)["t_vip_ranks"]["up"][0]["total_point"]
     rank = max(r["rank"] for r in catalog.rows("m_vip_ranks") if r["total_point"] <= points)
     extra = sum(r["bonus_param"] for r in catalog.rows("m_vip_rank_bonuses") if r["rank"] <= rank and r["bonus_type"] == 2)
-    assert records(c)["t_idle_exploration_statuses"]["up"][0]["explorable_duration"] == 43200 + extra
+    assert records(c)["t_idle_exploration_statuses"]["up"][0]["explorable_duration"] == 43200
+    # The client adds the VIP extension on top of the sent limit.
+    monkeypatch.setattr("test_gameplay.NOW", NOW + timedelta(seconds=43200 + extra - 1))
+    call(c, "api/idle-exploration", {"sequence": ""})
+    assert records(c)["t_idle_exploration_statuses"]["up"][0]["exploring_state"] == 1
+    monkeypatch.setattr("test_gameplay.NOW", NOW + timedelta(seconds=43200 + extra))
+    call(c, "api/idle-exploration", {"sequence": ""})
+    assert records(c)["t_idle_exploration_statuses"]["up"][0]["exploring_state"] == 5
     titles = {r["bonus_param"] for r in catalog.rows("m_vip_rank_bonuses") if r["rank"] <= rank and r["bonus_type"] == 7}
     assert titles <= {r["m_degree_id"] for r in records(c)["t_degrees"]["up"]}

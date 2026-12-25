@@ -1,6 +1,8 @@
+using Project.Api;
 using Project.Common;
 using Project.IdleExploration;
 using Project.Outgame;
+using Project.User;
 using GameCancellationToken = Il2CppSystem.Threading.CancellationToken;
 
 namespace DotAbyss.Local.Pc;
@@ -9,6 +11,7 @@ internal static class IdleExplorationLifecyclePatches
 {
     private static int skippedCallbacks;
     private static int cancellationFailures;
+    private static int knownLevel;
 
     internal static void Install(Plugin.AddHook add)
     {
@@ -18,6 +21,27 @@ internal static class IdleExplorationLifecyclePatches
             typeof(IdleExplorationLifecyclePatches), nameof(UpdateView));
         add(typeof(IdleExplorationStageView), "OnDestroy", Type.EmptyTypes,
             typeof(IdleExplorationLifecyclePatches), nameof(Destroy));
+        add(typeof(IdleExplorationStatusesDataStore), "Apply", new[] { typeof(RecordEntity) },
+            typeof(IdleExplorationLifecyclePatches), nameof(StatusApplied), true);
+        add(typeof(IdleExplorationLogData), "SetPendingExplorationLvUpPopup", new[] { typeof(ExplorationLvUpPopupModel) },
+            typeof(IdleExplorationLifecyclePatches), nameof(LevelUp));
+    }
+
+    internal static void StatusApplied(IdleExplorationStatusesDataStore __instance)
+    {
+        if (!Plugin.Active || knownLevel > 0 || __instance?.DataList is not { Count: > 0 }) return;
+        knownLevel = __instance.GetLevel();
+    }
+
+    // The response parser always creates the level object, and background polls can consume a real increase.
+    internal static bool LevelUp(ExplorationLvUpPopupModel __0)
+    {
+        if (!Plugin.Active || __0 is null) return true;
+        var before = knownLevel > 0 ? knownLevel : __0.Before;
+        if (__0.After > 0) knownLevel = __0.After;
+        if (before <= 0 || __0.After <= before) return false;
+        __0.Before = before;
+        return true;
     }
 
     internal static bool SetAttachment(CharaContainer __instance, CharacterAttachmentAssetData __0)

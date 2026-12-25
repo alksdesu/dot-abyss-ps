@@ -88,6 +88,68 @@ def test_main_story_start_resume_win_novel_finish_and_next_quest(setup_gameplay)
     assert snapshot(context) == stable
 
 
+def fall_clears_battle(context):
+    """Start the story battle whose boss floor also clears when the party falls."""
+    dungeons = {row["m_dungeon_id"] for row in table(context, "m_dungeon_floor_parts") if row["clear_type"] == 1}
+    battles = {row["id"] for row in table(context, "m_chapter_quest_battles") if row["stage_type"] == 1 and row["stage_id"] in dungeons}
+    step = next(row for row in table(context, "m_chapter_quest_sequences") if row["m_chapter_quest_battle_id"] in battles)
+    quest = next(row for row in table(context, "m_chapter_quests") if row["id"] == step["m_chapter_quest_id"])
+    area = next(row for row in table(context, "m_chapter_areas") if row["id"] == quest["m_chapter_area_id"])
+    call(context, "api/user")
+    call(context, "api/party/exploration/edit", party_body())
+    state = json.loads(snapshot(context)[0])
+    state["records"]["t_chapter_quests"]["up"] = [{"id": 1, "m_chapter_quest_id": quest["id"],
+        "m_chapter_id": area["m_chapter_id"], "m_chapter_area_id": area["id"], "sequence": step["sequence"]}]
+    with context.store.connection() as db:
+        db.execute("UPDATE game_states SET contents=? WHERE profile_id=?", (json.dumps(state), context.identity["user_id"]))
+    call(context, "api/main-story/start-battle", {"m_chapter_quest_id": quest["id"], "party_no": 1})
+    session = active_session(context)
+    floors = session["stage_detail"]["floor_parts"]
+    return session, step, next(index for index, floor in enumerate(floors) if floor["clear_type"] == 1)
+
+
+def fallen_result(session, fallen, defeated):
+    stage = session["stage_detail"]
+    body = victory(session)
+    before = [floor["sid"] for floor in stage["floor_parts"][:fallen]]
+    resources = {sid for floor in stage["floor_parts"][:fallen] for sid in floor["resources"]}
+    drops = [drop for row in stage["enemies"] if row["sid"] in defeated for drop in row["drops"]]
+    drops += [drop for row in stage["resources"] if row["sid"] in resources for drop in row["drops"]]
+    body["stage_results"].update(passed_floor_parts=before, destroyed_enemies=defeated, drop_items=drops)
+    return body
+
+
+@pytest.mark.parametrize("count", [0, 2])
+def test_party_fall_clears_the_marked_floor_and_continues_the_story(setup_gameplay, count):
+    context = setup_gameplay
+    session, step, fallen = fall_clears_battle(context)
+    defeated = [row["sid"] for row in session["stage_detail"]["enemies"]][:count]
+    won = call(context, "api/main-story/clear-battle", fallen_result(session, fallen, defeated))
+    assert active_session(context) is None
+    progress = next(row for row in won["records"]["t_chapter_quests"]["up"] if row["m_chapter_quest_id"] == step["m_chapter_quest_id"])
+    assert progress["sequence"] == step["sequence"] + 1
+
+
+def test_marked_floor_can_still_be_won(setup_gameplay):
+    session, _, _ = fall_clears_battle(setup_gameplay)
+    call(setup_gameplay, "api/main-story/clear-battle", victory(session))
+    assert active_session(setup_gameplay) is None
+
+
+def test_party_fall_does_not_excuse_other_floors_or_unearned_drops(setup_gameplay):
+    context = setup_gameplay
+    session, _, fallen = fall_clears_battle(context)
+    before = snapshot(context)
+    stage = session["stage_detail"]
+    beyond = fallen_result(session, fallen, [])
+    beyond["stage_results"]["passed_floor_parts"].append(stage["floor_parts"][fallen + 1]["sid"])
+    call(context, "api/main-story/clear-battle", beyond, expected=400)
+    unearned = fallen_result(session, fallen, [])
+    unearned["stage_results"]["drop_items"] = [row["sid"] for row in stage["drops"]]
+    call(context, "api/main-story/clear-battle", unearned, expected=400)
+    assert snapshot(context) == before
+
+
 def test_duplicate_and_concurrent_clear_do_not_grant_twice(setup_gameplay):
     context = setup_gameplay
     _, session = first_battle(context)

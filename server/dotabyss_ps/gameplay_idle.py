@@ -13,6 +13,10 @@ from .gameplay_records import find, put, rows
 from .gameplay_routes import route
 from .gameplay_effects import idle_capacity, idle_reward_amount, vip_bonus, extra_drop_bonus
 
+LOG_DROP = 100
+LOG_ENCOUNTER = 200
+LOG_ENCOUNTER_CLEAR = 201
+
 
 def status(game):
     return rows(game.state, "t_idle_exploration_statuses")[0]
@@ -47,6 +51,44 @@ def stamp(value):
     return result if result.tzinfo else result.replace(tzinfo=JST)
 
 
+def time_limit(game):
+    return game.rules["idle_max_seconds"] + vip_bonus(game, 2)
+
+
+def ends_at(game):
+    return stamp(status(game)["exploring_start_at"]) + timedelta(seconds=time_limit(game))
+
+
+def restore_timer(game):
+    """旧存档把预定结束时间写在 exploring_stop_at，据此还原开始时间。"""
+    relations = rows(game.state, "t_idle_exploration_party_relations")
+    current = status(game)
+    planned = [row for row in relations if row["exploring_stop_at"] and stamp(row["exploring_stop_at"]) > game.now]
+    if planned:
+        end = max(stamp(row["exploring_stop_at"]) for row in planned)
+        current["exploring_start_at"] = (end - timedelta(seconds=time_limit(game))).isoformat()
+        for relation in planned:
+            relation["exploring_stop_at"] = ""
+    elif relations and current["exploring_start_at"] is None:
+        current["exploring_start_at"] = game.now.isoformat()
+
+
+def stop_finished(game):
+    for relation in rows(game.state, "t_idle_exploration_party_relations"):
+        if relation["exploring_stop_at"] or ends_at(game) > game.now:
+            continue
+        relation["exploring_stop_at"] = max(ends_at(game), stamp(relation["last_drop_at"])).isoformat()
+
+
+def client_records(records):
+    """客户端以没有 exploring_stop_at 判断探索中，null 与空字符串都算已停止。"""
+    table = records.get("t_idle_exploration_party_relations")
+    if table is None or all(row.get("exploring_stop_at") for row in table["up"]):
+        return records
+    up = [{key: value for key, value in row.items() if key != "exploring_stop_at" or value} for row in table["up"]]
+    return {**records, "t_idle_exploration_party_relations": {**table, "up": up}}
+
+
 def reconcile(game, *, settle_pending=True):
     if settle_pending:
         settle(game)
@@ -55,12 +97,10 @@ def reconcile(game, *, settle_pending=True):
     for relation in list(rows(game.state, "t_idle_exploration_party_relations")):
         if relation["party_no"] > capacity:
             remove_relation(game, relation)
-    duration = game.rules["idle_max_seconds"] + vip_bonus(game, 2)
-    difference = duration - current["explorable_duration"]
-    for relation in rows(game.state, "t_idle_exploration_party_relations"):
-        if difference and stamp(relation["exploring_stop_at"]) > game.now:
-            relation["exploring_stop_at"] = max(game.now, stamp(relation["exploring_stop_at"]) + timedelta(seconds=difference)).isoformat()
-    current["explorable_duration"] = duration
+    restore_timer(game)
+    stop_finished(game)
+    # 客户端会自行加上 VIP 延长的时间
+    current["explorable_duration"] = game.rules["idle_max_seconds"]
     difficulties = game.catalog.rows("m_idle_exploration_map_area_difficulties")
     first_area = min(r["m_idle_exploration_map_area_id"] for r in difficulties)
     unlocked = {min((r for r in difficulties if r["m_idle_exploration_map_area_id"] == first_area), key=lambda r: r["difficulty"])["id"]}
@@ -107,7 +147,7 @@ def update_exploring_state(game):
     if not relations:
         current.update(exploring_state=0, exploring_start_at=None)
     else:
-        current["exploring_state"] = 1 if any(stamp(row["exploring_stop_at"]) > game.now for row in relations) else 5
+        current["exploring_state"] = 1 if any(not row["exploring_stop_at"] for row in relations) else 5
 
 
 def party(game, value):
@@ -139,6 +179,15 @@ def base_rewards(game):
     return level, rewards
 
 
+def write_log(game, kind, **bind):
+    data = progress(game)
+    data["logs"].append({"sequence": str(data["next_sequence"]), "type": kind, "bind": {
+        "party_no": 0, "content_type": 0, "content_id": 0, "is_rare": 0, "m_encounter_quest_id": 0,
+        "m_idle_exploration_map_area_id": 0, "m_idle_exploration_request_id": 0, **bind}})
+    data["next_sequence"] += 1
+    data["logs"] = data["logs"][-100:]
+
+
 def credit(game, relation, ticks, *, random_drops=True, first_tick_at=None):
     if not ticks:
         return
@@ -168,19 +217,18 @@ def credit(game, relation, ticks, *, random_drops=True, first_tick_at=None):
         if rare:
             relation["drop_guaranty_count"] = 0
             status(game)["has_rare_drop"] = 1
-        data["logs"].append({"sequence": str(data["next_sequence"]), "type": 100, "bind": {
-            "party_no": relation["party_no"], "content_type": reward["content_type"], "content_id": reward["content_id"], "is_rare": int(rare),
-            "m_encounter_quest_id": 0, "m_idle_exploration_map_area_id": relation["m_idle_exploration_map_area_id"], "m_idle_exploration_request_id": 0}})
-        data["next_sequence"] += 1
-    data["logs"] = data["logs"][-100:]
+        write_log(game, LOG_DROP, party_no=relation["party_no"], content_type=reward["content_type"], content_id=reward["content_id"],
+                  is_rare=int(rare), m_idle_exploration_map_area_id=relation["m_idle_exploration_map_area_id"])
     data["pending"] = combined_costs(data["pending"])
     status(game)["stacked_treasure"] = number(status(game)["stacked_treasure"] + ticks, 0, 2 ** 31 - 1)
 
 
 def settle(game):
     progress(game)
+    restore_timer(game)
     for relation in rows(game.state, "t_idle_exploration_party_relations"):
-        cursor, end = stamp(relation["last_drop_at"]), min(game.now, stamp(relation["exploring_stop_at"]))
+        stop = stamp(relation["exploring_stop_at"]) if relation["exploring_stop_at"] else ends_at(game)
+        cursor, end = stamp(relation["last_drop_at"]), min(game.now, stop)
         if end <= cursor:
             continue
         interval = drop_rule(game, relation)["drop_interval"]
@@ -189,6 +237,7 @@ def settle(game):
             raise GameplayError("Exploration timer exceeds the settlement limit")
         credit(game, relation, ticks, first_tick_at=cursor + timedelta(seconds=interval))
         relation["last_drop_at"] = (cursor + timedelta(seconds=ticks * interval)).isoformat()
+    stop_finished(game)
     update_exploring_state(game)
     from .gameplay_encounter import settle_encounters
 
@@ -236,7 +285,8 @@ def initialize_assignment(game):
 
 
 def remove_relation(game, relation):
-    elapsed = max(0, int((min(game.now, stamp(relation["exploring_stop_at"])) - stamp(relation["last_drop_at"])).total_seconds()))
+    end = stamp(relation["exploring_stop_at"]) if relation["exploring_stop_at"] else game.now
+    elapsed = max(0, int((min(game.now, end) - stamp(relation["last_drop_at"])).total_seconds()))
     progress(game)["carry"][str(relation["party_no"])] = {
         "seconds": elapsed, "interval": drop_rule(game, relation)["drop_interval"],
         "area": relation["m_idle_exploration_map_area_id"], "guaranty": relation["drop_guaranty_count"]}
@@ -303,7 +353,7 @@ def assign(game, body):
         raise GameplayError("An empty party cannot explore")
     settle(game)
     relation = find(game.state, "t_idle_exploration_party_relations", party_no=number_value)
-    if relation is not None and area_id == relation["m_idle_exploration_map_area_id"] and stamp(relation["exploring_stop_at"]) > game.now:
+    if relation is not None and area_id == relation["m_idle_exploration_map_area_id"]:
         return {}
     if relation is not None:
         remove_relation(game, relation)
@@ -311,9 +361,11 @@ def assign(game, body):
         for other in list(rows(game.state, "t_idle_exploration_party_relations")):
             if other["m_idle_exploration_map_area_id"] == area_id:
                 remove_relation(game, other)
+        if not rows(game.state, "t_idle_exploration_party_relations"):
+            status(game)["exploring_start_at"] = game.now.isoformat()
         relation = put_party_row(game, "t_idle_exploration_party_relations", {"party_no": number_value}, {
             "m_idle_exploration_map_area_id": area_id, "drop_guaranty_count": 0,
-            "exploring_stop_at": (game.now + timedelta(seconds=status(game)["explorable_duration"])).isoformat(),
+            "exploring_stop_at": "",
             "last_drop_at": game.now.isoformat(), "last_encount_at": game.now.isoformat()})
         carry = progress(game)["carry"].pop(str(number_value), None)
         if carry:
@@ -325,9 +377,8 @@ def assign(game, body):
             relation["last_drop_at"] = (game.now - timedelta(seconds=seconds)).isoformat()
             if carry["area"] == area_id:
                 relation["drop_guaranty_count"] = number(carry["guaranty"], 0, 2 ** 31 - 1)
-        status(game).update(exploring_state=1, exploring_start_at=game.now.isoformat())
-    elif not rows(game.state, "t_idle_exploration_party_relations"):
-        status(game).update(exploring_state=0, exploring_start_at=None)
+        stop_finished(game)
+    update_exploring_state(game)
     return {}
 
 
@@ -347,11 +398,10 @@ def receive(game, body):
     status(game).update(stacked_treasure=0, has_rare_drop=0)
     relations = rows(game.state, "t_idle_exploration_party_relations")
     for relation in relations:
-        if stamp(relation["exploring_stop_at"]) <= game.now:
-            relation.update(last_drop_at=game.now.isoformat(), last_encount_at=game.now.isoformat())
-        relation["exploring_stop_at"] = (game.now + timedelta(seconds=status(game)["explorable_duration"])).isoformat()
+        if relation["exploring_stop_at"]:
+            relation.update(exploring_stop_at="", last_drop_at=game.now.isoformat(), last_encount_at=game.now.isoformat())
     if relations:
-        status(game)["exploring_state"] = 1
+        status(game).update(exploring_state=1, exploring_start_at=game.now.isoformat())
     return {"grant_character_exp": sum(r["amount"] for r in granted if r["content_type"] == 110),
             "grant_gold": sum(r["amount"] for r in granted if r["content_type"] == 50),
             "drops": [r for r in granted if r["content_type"] not in (50, 110)]}
@@ -368,8 +418,8 @@ def boost(game, body):
             raise GameplayError("Invalid exploration boost fields", 400, 4007)
         number_value = party(game, value["party_no"])["party_no"]
         relation = find(game.state, "t_idle_exploration_party_relations", party_no=number_value)
-        if relation is None or stamp(relation["exploring_stop_at"]) <= game.now or number_value in selected:
-            raise GameplayError("Boost requires a distinct active party")
+        if relation is None or number_value in selected:
+            raise GameplayError("Boost requires a distinct assigned party")
         selected.add(number_value)
         items = value["use_items"]
         if not isinstance(items, list) or not 1 <= len(items) <= 100:
@@ -398,11 +448,11 @@ def instant_item(game, body):
     amount = number(body["amount"], 1, game.rules["item_max_batch"])
     if definition["type"] not in (61, 62, 63):
         raise GameplayError("Item is not an instant exploration resource")
-    active = [r for r in rows(game.state, "t_idle_exploration_party_relations") if stamp(r["exploring_stop_at"]) > game.now]
-    if not active:
-        raise GameplayError("Instant exploration resources require an active party")
+    assigned = rows(game.state, "t_idle_exploration_party_relations")
+    if not assigned:
+        raise GameplayError("Instant exploration resources require an assigned party")
     seconds = number(definition["value"] * amount, 1, 2 ** 31 - 1)
-    ticks = sum((seconds + drop_rule(game, relation)["drop_interval"] - 1) // drop_rule(game, relation)["drop_interval"] for relation in active)
+    ticks = sum((seconds + drop_rule(game, relation)["drop_interval"] - 1) // drop_rule(game, relation)["drop_interval"] for relation in assigned)
     _, base = base_rewards(game)
     kind = {61: 50, 62: 110, 63: 30}[definition["type"]]
     rewards = [{**r, "amount": number(idle_reward_amount(game, r["content_type"], r["amount"]) * ticks, 1, 2 ** 31 - 1)} for r in base if r["content_type"] == kind]

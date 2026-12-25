@@ -167,6 +167,20 @@ def test_resource_only_floor_accepts_visited_drops_without_invented_enemy_target
         validate_stage_results(stage, {**result, "passed_floor_parts": [12]}, 1)
 
 
+def test_only_a_floor_that_clears_on_party_fall_may_stay_unpassed(reward_game):
+    data = session(reward_game)
+    result = {**clear_result(data), "destroyed_enemies": [], "drop_items": []}
+    first = data["stage_detail"]["floor_parts"][0]
+    data["stage_detail"]["floor_parts"].insert(0, {**first, "sid": 10, "enemy_groups": [], "resources": [], "clear_type": 0})
+    result["passed_floor_parts"] = [10]
+    for clear_type in (0, 10):
+        first["clear_type"] = clear_type
+        with pytest.raises(GameplayError, match="Required battle floor"):
+            validate_stage_results(data["stage_detail"], result, 1)
+    first["clear_type"] = 1
+    assert validate_stage_results(data["stage_detail"], result, 1)["passed_floor_parts"] == [10]
+
+
 def test_disaster_requires_boss_and_does_not_accept_dungeon_fields():
     boss = {"sid": 999, "m_enemy_id": 1, "drop_exp": 0, "is_target": 1, "drops": []}
     stage = {"enemies": [], "boss_enemy": boss, "drops": []}

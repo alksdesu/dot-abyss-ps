@@ -175,8 +175,42 @@ def join(game, body):
     return {}
 
 
+def override_interval(game):
+    # 客户端在活动期间对所有区域使用活动的遭遇间隔
+    definition = selected_campaign(game)
+    return definition["override_encount_interval"] if definition else 0
+
+
+def encounter_campaign_id(game, row):
+    if row["encount_type"] not in (10, BONUS_ENCOUNTER):
+        return 0
+    return campaign_data(game)["origins"].get(str(row["id"]), {}).get("campaign_id", 0)
+
+
+def campaign_encounters(game, definition):
+    """Encounter rows of a campaign, limited to the quests the campaign lists."""
+    def listed(campaign):
+        quests = {row["m_encounter_quest_id"] for row in game.catalog.rows("m_encounter_campaign_quests")
+                  if row["group_id"] == campaign["m_encounter_campaign_quest_group_id"]}
+        return sorted((row for row in game.catalog.rows("m_idle_exploration_encounters")
+                       if row["group_id"] == campaign["m_idle_exploration_encount_group_id"] and row["m_encounter_quest_id"] in quests),
+                      key=lambda row: row["id"])
+
+    own = listed(definition)
+    if own:
+        return own
+    # An encounter group shared with an ordinary area holds none of the campaign's quests; the nearest campaign supplies the level tiers.
+    quests = sorted((row for row in game.catalog.rows("m_encounter_campaign_quests")
+                     if row["group_id"] == definition["m_encounter_campaign_quest_group_id"]), key=lambda row: (row["exploration_level"], row["id"]))
+    for campaign in sorted(game.catalog.rows("m_encounter_campaigns"), key=lambda row: (abs(row["id"] - definition["id"]), row["id"])):
+        tiers = listed(campaign)
+        if tiers and len(tiers) == len(quests):
+            return [{**tier, "m_encounter_quest_id": quest["m_encounter_quest_id"]} for tier, quest in zip(tiers, quests)]
+    raise GameplayError("Encounter campaign level tiers are missing", 503, 5036)
+
+
 def generation_settings(game, area_id, rule, enemy_level):
-    from .gameplay_encounter import encounter_options
+    from .gameplay_encounter import tier_options
 
     if "m_encounter_campaigns" not in game.catalog.tables:
         return None
@@ -185,7 +219,7 @@ def generation_settings(game, area_id, rule, enemy_level):
         campaign_area = any(row["m_idle_exploration_map_area_id"] == area_id for row in game.catalog.rows("m_encounter_campaign_map_areas"))
         return (None, number(rule["encount_interval"], 1, 86400), []) if campaign_area else None
     interval = definition["override_encount_interval"] or rule["encount_interval"]
-    return definition, number(interval, 1, 86400), encounter_options(game, definition["m_idle_exploration_encount_group_id"], enemy_level)
+    return definition, number(interval, 1, 86400), tier_options(campaign_encounters(game, definition), enemy_level)
 
 
 def register_encounter(game, row, definition, *, bonus=False):
@@ -206,6 +240,7 @@ def validate_encounter(game, row, at):
 
 def settle_campaigns(game):
     from .gameplay_encounter import progress
+    from .gameplay_idle import LOG_ENCOUNTER, write_log
 
     if "m_encounter_campaigns" not in game.catalog.tables:
         return
@@ -226,6 +261,8 @@ def settle_campaigns(game):
             "encount_type": BONUS_ENCOUNTER, "encount_party_no": pending["party_no"], "m_idle_exploration_map_area_id": pending["area_id"],
             "m_encounter_quest_id": pending["quest_id"], "begin_at": game.now.isoformat(), "end_at": expires.isoformat()}, game.user_id)
         register_encounter(game, row, definition, bonus=True)
+        write_log(game, LOG_ENCOUNTER, party_no=pending["party_no"], m_encounter_quest_id=pending["quest_id"],
+                  m_idle_exploration_map_area_id=pending["area_id"])
         entry["pending_bonus"] = None
 
 

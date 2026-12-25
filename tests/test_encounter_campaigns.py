@@ -6,8 +6,8 @@ from types import SimpleNamespace
 import pytest
 
 from dotabyss_ps.gameplay_catalog import GameplayCatalog, JST
-from dotabyss_ps.gameplay_encounter import encounter_options
-from dotabyss_ps.gameplay_encounter_campaign import bonus_appearances
+from dotabyss_ps.gameplay_encounter import tier_options
+from dotabyss_ps.gameplay_encounter_campaign import bonus_appearances, campaign_encounters
 from test_gameplay import NOW, call, gameplay_master, setup_gameplay, snapshot
 from test_training_encounter_modes import clock, edit, prepare, records, supply, victory
 
@@ -32,7 +32,20 @@ def test_campaign_encounters_stay_available_beyond_their_last_level_tier(gamepla
     game = SimpleNamespace(catalog=GameplayCatalog(tables, schema))
     highest = max(row["enemy_level"] for row in game.catalog.rows("m_idle_exploration_levels"))
     for campaign in game.catalog.rows("m_encounter_campaigns"):
-        assert encounter_options(game, campaign["m_idle_exploration_encount_group_id"], highest), campaign["id"]
+        assert tier_options(campaign_encounters(game, campaign), highest), campaign["id"]
+
+
+def test_every_campaign_meets_only_its_own_quests_at_every_level(gameplay_master):
+    schema, tables = gameplay_master
+    game = SimpleNamespace(catalog=GameplayCatalog(tables, schema))
+    levels = sorted({row["enemy_level"] for row in game.catalog.rows("m_idle_exploration_levels")})
+    for campaign in game.catalog.rows("m_encounter_campaigns"):
+        quests = [row["m_encounter_quest_id"] for row in sorted(game.catalog.rows("m_encounter_campaign_quests"), key=lambda row: row["id"])
+                  if row["group_id"] == campaign["m_encounter_campaign_quest_group_id"]]
+        met = [tier_options(campaign_encounters(game, campaign), level) for level in levels]
+        assert all(len(options) == 1 for options in met), campaign["id"]
+        order = [quests.index(options[0]["m_encounter_quest_id"]) for options in met]
+        assert order == sorted(order) and order[0] == 0, campaign["id"]
 
 
 def test_bonus_appearances_follow_the_appearance_table():
@@ -182,3 +195,31 @@ def test_switching_campaign_stops_old_area_spawns_and_join_does_not_refill(setup
     call(c, "api/idle-exploration/campaign/join", {"m_encounter_campaign_id": 10001})
     assert supply(c, 4)["amount"] == 5
     assert campaign_progress(c)["origins"][str(row["id"])]["campaign_id"] == 10001
+
+
+def test_campaign_interval_covers_every_area_and_logs_what_was_met(setup_gameplay, monkeypatch):
+    c = setup_gameplay
+    start_campaign(c)
+    call(c, "api/party/idle-exploration/assign", {"party_no": 1, "assign_to": 101})
+    clock(monkeypatch, NOW + timedelta(seconds=110))
+    logs = call(c, "api/idle-exploration", {"sequence": ""})["log_messages"]
+    row = campaign_encounter(c, 0)
+    assert row["m_idle_exploration_map_area_id"] == 101
+    assert [(log["bind"]["m_encounter_quest_id"], log["bind"]["m_idle_exploration_map_area_id"]) for log in logs
+            if log["type"] == 200] == [(row["m_encounter_quest_id"], 101)]
+    call(c, "api/idle-exploration/encounter/start-quest", {"t_idle_exploration_encounter_id": row["id"], "party_no": 1})
+    call(c, "api/idle-exploration/encounter/clear-quest", victory(c))
+    logs = call(c, "api/idle-exploration", {"sequence": logs[-1]["sequence"]})["log_messages"]
+    assert [log["bind"]["m_encounter_quest_id"] for log in logs if log["type"] == 201] == [row["m_encounter_quest_id"]]
+    area = next(item for item in records(c)["t_idle_exploration_map_areas"]["up"] if item["m_idle_exploration_map_area_id"] == 101)
+    assert area["last_sortie_party_no"] == 1
+
+
+def test_campaign_battles_remember_their_party_on_the_campaign(setup_gameplay, monkeypatch):
+    c = setup_gameplay
+    start_campaign(c)
+    clock(monkeypatch, NOW + timedelta(seconds=110))
+    call(c, "api/idle-exploration", {"sequence": ""})
+    call(c, "api/idle-exploration/encounter/start-quest", {"t_idle_exploration_encounter_id": campaign_encounter(c)["id"], "party_no": 1})
+    assert records(c)["t_encounter_campaigns"]["up"][0]["last_sortie_party_no"] == 1
+    assert all(row["last_sortie_party_no"] == 0 for row in records(c)["t_idle_exploration_map_areas"]["up"])

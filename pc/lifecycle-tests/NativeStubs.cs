@@ -32,6 +32,26 @@ namespace Project.IdleExploration
     {
         internal Il2CppSystem.Threading.CancellationTokenSource? _cts;
     }
+    internal sealed class ExplorationLvUpPopupModel
+    {
+        internal int Before { get; set; }
+        internal int After { get; set; }
+    }
+}
+
+namespace Project.Api
+{
+    internal sealed class RecordEntity;
+}
+
+namespace Project.User
+{
+    internal sealed class IdleExplorationLogData;
+    internal sealed class IdleExplorationStatusesDataStore
+    {
+        internal List<int> DataList { get; } = new();
+        internal int GetLevel() => DataList[0];
+    }
 }
 
 namespace Il2CppSystem.Threading
