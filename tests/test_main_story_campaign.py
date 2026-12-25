@@ -54,9 +54,9 @@ def test_one_save_progresses_through_every_main_story_quest(reward_master):
                 stage = session["stage_detail"]
                 enemies = stage["enemies"] + ([stage["boss_enemy"]] if stage.get("boss_enemy") else [])
                 result = {"play_time": 78, "destroyed_enemies": [enemy["sid"] for enemy in enemies],
-                          "drop_items": [drop["sid"] for drop in stage["drops"]], "mana_gem_count": 0, "top_fc_damage": 0, "average_fps": 60, "character_damages": []}
+                          "drop_items": [drop["sid"] for drop in stage["drops"]], "mana_gem_count": 0, "average_fps": 60, "character_damages": []}
                 if session["stage_type"] == 1:
-                    result.update(total_damage=0, passed_floor_parts=[floor["sid"] for floor in stage["floor_parts"]], clear_rank=0)
+                    result.update(top_fc_damage=0, total_damage=0, passed_floor_parts=[floor["sid"] for floor in stage["floor_parts"]], clear_rank=0)
                 body = {"m_chapter_quest_id": quest_id, "stage_results": result}
                 before_available = available_quests(game())
                 cleared = execute("api/main-story/clear-battle", body)

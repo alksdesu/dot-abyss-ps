@@ -34,7 +34,7 @@ def victory(session):
     stage = session["stage_detail"]
     return {"stage_results": {"play_time": 1,
         "destroyed_enemies": [row["sid"] for row in stage["enemies"]] + [stage["boss_enemy"]["sid"]],
-        "drop_items": [row["sid"] for row in stage["drops"]], "mana_gem_count": 0, "top_fc_damage": 0, "average_fps": 60, "character_damages": []}}
+        "drop_items": [row["sid"] for row in stage["drops"]], "mana_gem_count": 0, "average_fps": 60, "character_damages": []}}
 
 
 @pytest.fixture
@@ -230,6 +230,53 @@ def test_invalid_defensive_formation_preserves_existing_state(disaster, damage, 
     damage(body)
     call(disaster, "api/party/disaster/edit/all", body, expected=status)
     assert snapshot(disaster) == before
+
+
+def repeated_formation(context, unit_id, count, *, fuel=0):
+    """Save a formation holding one owned device in several slots."""
+    call(context, "api/disaster/refresh")
+
+    def supply(state, _):
+        put(state, "t_defensive_units", {"m_defensive_unit_id": unit_id}, {"level": 1}, context.identity["user_id"])
+        put(state, "t_items", {"m_item_id": 130001}, {"amount": fuel})
+
+    mutate(context, supply)
+    data = records(context)
+    unit = next(row for row in data["t_defensive_units"]["up"] if row["m_defensive_unit_id"] == unit_id)
+    quest_id = next(row for row in data["t_disaster_slots"]["up"] if row["slot"] == 1)["m_disaster_quest_id"]
+    call(context, "api/party/disaster/edit/all", {
+        "disaster_type": 2, "m_disaster_quest_id": quest_id, "t_exploration_party_id": data["t_exploration_parties"]["up"][0]["id"],
+        "t_disaster_party_defensive_units": [{"placement_line": 1, "placement_index": index, "t_defensive_unit_id": unit["id"]}
+                                             for index in range(1, count + 1)]})
+
+
+def test_one_device_can_fill_several_slots_and_each_costs_fuel(disaster):
+    repeated_formation(disaster, 4002, 3, fuel=20)
+    started = call(disaster, "api/disaster/start-quest", {"slot": 1, "party_no": 1})
+    units = json.loads(started["stage_detail"])["defensive_units"]
+    assert [(row["m_defensive_unit_id"], row["placement_index"]) for row in units] == [(4002, 1), (4002, 2), (4002, 3)]
+    assert next(row for row in records(disaster)["t_items"]["up"] if row["m_item_id"] == 130001)["amount"] == 5
+
+
+@pytest.mark.parametrize("count,status", [(6, 200), (7, 409)])
+def test_oversized_formation_is_saved_but_cannot_start(disaster, count, status):
+    repeated_formation(disaster, 6001, count)
+    assert len(records(disaster)["t_disaster_party_defensive_units"]["up"]) == count
+    before = snapshot(disaster)
+    call(disaster, "api/disaster/start-quest", {"slot": 1, "party_no": 1}, expected=status)
+    assert (snapshot(disaster) == before) == (status != 200)
+
+
+def test_boss_formation_replaces_the_shared_one_in_battle(disaster):
+    repeated_formation(disaster, 6001, 4)
+    data = records(disaster)
+    unit = next(row for row in data["t_defensive_units"]["up"] if row["m_defensive_unit_id"] == 6001)
+    call(disaster, "api/party/disaster/edit/all", {
+        "disaster_type": 2, "m_disaster_quest_id": 0, "t_exploration_party_id": data["t_exploration_parties"]["up"][0]["id"],
+        "t_disaster_party_defensive_units": [{"placement_line": 1, "placement_index": index, "t_defensive_unit_id": unit["id"]}
+                                             for index in range(1, 6)]})
+    started = call(disaster, "api/disaster/start-quest", {"slot": 1, "party_no": 1})
+    assert len(json.loads(started["stage_detail"])["defensive_units"]) == 4
 
 
 def test_insufficient_defensive_fuel_rolls_back_generated_session(disaster):

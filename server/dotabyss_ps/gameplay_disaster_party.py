@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from collections import Counter
-
 from .gameplay_catalog import GameplayError, number
 from .gameplay_disaster_state import prepare_disaster
 from .gameplay_economy import consume
@@ -89,7 +87,7 @@ def edit(game, body):
     values = body["t_disaster_party_defensive_units"]
     if not isinstance(values, list) or len(values) > 100:
         raise GameplayError("Defensive formation exceeds its slot limit", 400, 4007)
-    counts, positions, seen = Counter(), set(), set()
+    positions, seen = set(), set()
     checked = []
     for entry in values:
         if not isinstance(entry, dict) or set(entry) != {"placement_line", "placement_index", "t_defensive_unit_id"}:
@@ -109,9 +107,6 @@ def edit(game, body):
         seen.add(key)
         if master["type"] != 100:
             positions.add((line, index))
-        counts[unit["m_defensive_unit_id"]] += 1
-        if counts[unit["m_defensive_unit_id"]] > master["placeable_count"]:
-            raise GameplayError("Defensive unit placement count exceeds the master limit")
         checked.append(dict(entry))
     keys = {"disaster_type": kind, "m_disaster_quest_id": quest_id} if kind in (3, 4) else {"disaster_type": kind, "m_disaster_boss_id": boss_id}
     formation = find(game.state, "t_disaster_parties", **keys)

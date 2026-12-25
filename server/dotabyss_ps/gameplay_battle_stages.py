@@ -7,6 +7,8 @@ from .gameplay_catalog import GameplayError, number
 from .gameplay_battle_modes import battle_mode
 from .gameplay_effects import research_effects
 
+FORMATION_SIZE_LIMIT = 60
+
 
 class StageBuilder:
     def __init__(self, game, seed, kind="main", quest_id=0, defensive_type=None, defensive_quest_id=0, defensive_boss_id=0):
@@ -188,19 +190,27 @@ class StageBuilder:
         object_level = max((row["level"] for row in owned.values() if row["m_defensive_unit_id"] == object_id), default=1)
         _, object_level = self.defensive_level(object_id, object_level)
         parties = {row["id"] for row in self.records("t_exploration_parties") if row["party_no"] == party_no}
-        defensive_parties = {row["id"] for row in self.records("t_disaster_parties")
-                             if row["t_exploration_party_id"] in parties and row["disaster_type"] == self.defensive_type
-                             and (not self.defensive_boss_id or row["m_disaster_boss_id"] in (0, self.defensive_boss_id))
-                             and (not self.defensive_quest_id or row["m_disaster_quest_id"] in (0, self.defensive_quest_id)
-                                  or self.defensive_boss_id and row["m_disaster_boss_id"] == self.defensive_boss_id)}
-        units = []
+        formations = [row for row in self.records("t_disaster_parties")
+                      if row["t_exploration_party_id"] in parties and row["disaster_type"] == self.defensive_type
+                      and (not self.defensive_boss_id or row["m_disaster_boss_id"] in (0, self.defensive_boss_id))
+                      and (not self.defensive_quest_id or row["m_disaster_quest_id"] in (0, self.defensive_quest_id)
+                           or self.defensive_boss_id and row["m_disaster_boss_id"] == self.defensive_boss_id)]
+        field, target = (("m_disaster_boss_id", self.defensive_boss_id) if self.defensive_boss_id
+                         else ("m_disaster_quest_id", self.defensive_quest_id))
+        specific = [row for row in formations if row[field] == target]
+        defensive_parties = {row["id"] for row in specific or formations}
+        units, occupied = [], 0
         for placement in self.records("t_disaster_party_defensive_units"):
             if placement["t_disaster_party_id"] not in defensive_parties:
                 continue
             unit = owned.get(placement["t_defensive_unit_id"])
             if unit is None:
                 raise GameplayError("Stored defensive formation refers to an unowned unit")
+            occupied += self.catalog.get("m_defensive_units", unit["m_defensive_unit_id"])["placement_size"]
             units.append(self.defensive_unit({**unit, **placement}, available_lines))
+        # The client saves an oversized formation but does not let it start a battle.
+        if occupied > FORMATION_SIZE_LIMIT:
+            raise GameplayError("Defensive formation exceeds its size limit")
         return {"m_defensive_unit_id": object_id, "level": object_level}, units
 
     def listed_enemies(self, stage_id):

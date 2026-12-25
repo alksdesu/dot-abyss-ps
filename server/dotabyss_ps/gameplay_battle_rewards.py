@@ -143,6 +143,9 @@ def validate_stage_results(stage, result, stage_type, *, time_limit=86400, resul
         raise GameplayError("Unsupported battle result schema", 400, 4007)
     exploration_fields = result_schema == "exploration" or result_schema is None and stage_type in (1, 3)
     expected = RESULT_FIELDS | (DUNGEON_RESULT_FIELDS if exploration_fields else set())
+    if not exploration_fields and isinstance(result, dict):
+        # The client keeps this value in a property, which its serializer leaves out of defence results.
+        result = {"top_fc_damage": 0, **result}
     if stage_type not in (1, 2, 3) or not isinstance(result, dict) or set(result) != expected:
         raise GameplayError("Battle result fields do not match the stage type", 400, 4007)
     normalized = {field: number(result[field], 0, 2 ** 31 - 1) for field in expected - STRUCTURED_RESULT_FIELDS}

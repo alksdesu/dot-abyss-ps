@@ -181,6 +181,24 @@ def test_only_a_floor_that_clears_on_party_fall_may_stay_unpassed(reward_game):
     assert validate_stage_results(data["stage_detail"], result, 1)["passed_floor_parts"] == [10]
 
 
+def test_only_defence_results_may_leave_out_the_burst_damage(reward_game):
+    boss = {"sid": 999, "m_enemy_id": 1, "drop_exp": 0, "is_target": 1, "drops": []}
+    stage = {"enemies": [], "boss_enemy": boss, "drops": []}
+    result = {"play_time": 1, "destroyed_enemies": [999], "drop_items": [], "mana_gem_count": 0, "average_fps": 60, "character_damages": []}
+    for schema in (None, "disaster"):
+        assert validate_stage_results(stage, result, 2, result_schema=schema) == {**result, "top_fc_damage": 0}
+        for damaged in ({**result, "unknown": 0}, {key: value for key, value in result.items() if key != "play_time"}, None):
+            with pytest.raises(GameplayError, match="fields do not match"):
+                validate_stage_results(stage, damaged, 2, result_schema=schema)
+    data = session(reward_game)
+    exploration = clear_result(data)
+    del exploration["top_fc_damage"]
+    with pytest.raises(GameplayError, match="fields do not match"):
+        validate_stage_results(data["stage_detail"], exploration, 1)
+    with pytest.raises(GameplayError, match="fields do not match"):
+        validate_stage_results(stage, {**result, "total_damage": 0, "passed_floor_parts": [], "clear_rank": 0}, 2, result_schema="exploration")
+
+
 def test_disaster_requires_boss_and_does_not_accept_dungeon_fields():
     boss = {"sid": 999, "m_enemy_id": 1, "drop_exp": 0, "is_target": 1, "drops": []}
     stage = {"enemies": [], "boss_enemy": boss, "drops": []}
