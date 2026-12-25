@@ -182,7 +182,8 @@ def action_specs(catalog=None):
     return values
 
 
-def apply_action(game, action, args):
+def apply_action(game, action, args, official=None):
+    from .admin_limits import check_ranges, ranges
     from .gameplay import prepare_progress
     from .gameplay_characters import ensure_abilities
     from .gameplay_equipment import ensure_equipment_appraisal
@@ -210,7 +211,9 @@ def apply_action(game, action, args):
     tutorial_mode = game.progress.get("features", {}).get("tutorial", {}).get("data", {}).get("mode")
     game.prepare()
     settle_before_effect_change(game)
+    game.official_catalog = official or game.catalog
     if handler:
+        check_ranges(definition, values, ranges(game, action, values, official))
         result = handler(game, values)
     else:
         response = game.execute(definition["route"], "POST", values)

@@ -106,7 +106,7 @@ def test_equipment_edit_rejects_bad_parameter_and_delete_cleans_pool(game):
 
 def test_subscription_pass_and_paid_batches_keep_ownership_ledgers(game):
     subscription = game.catalog.rows("m_payment_subscriptions")[0]
-    apply_action(game, "subscription.set", {"master_id": subscription["id"], "days": 90})
+    apply_action(game, "subscription.set", {"master_id": subscription["id"], "days": 30})
     benefit = find(game.state, "t_payment_subscription_benefits", m_payment_subscription_id=subscription["id"])
     assert benefit["continue_count"] == 1
     pass_id = game.catalog.rows("m_mission_passes")[0]["id"]

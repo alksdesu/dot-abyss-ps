@@ -54,7 +54,9 @@ def arguments(definition, values):
             value = values[name]
         kind = item["type"]
         if kind == "integer":
-            number(value, item.get("min", 0), item.get("max", MAX_VALUE))
+            minimum, maximum = item.get("min", 0), item.get("max", MAX_VALUE)
+            if type(value) is not int or not minimum <= value <= maximum:
+                raise GameplayError(f"{item['label']}：请填写 {minimum}～{maximum} 的整数", 400, 4007)
         elif kind == "number":
             if type(value) not in (int, float) or not math.isfinite(value) or not item.get("min", 0) <= value <= item.get("max", MAX_VALUE):
                 raise GameplayError("数值超出允许范围：" + item["label"], 400, 4007)

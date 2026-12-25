@@ -127,7 +127,8 @@ function browser() {
   document.getElementById("error-banner").hidden = true;
   const context = {
     window: { ConsoleVocabulary: require("../web/vocabulary.js"), ConsoleFields: require("../web/fields.js"),
-      ConsoleLauncher: require("../web/launcher.js") }, document, Event, MouseEvent: Event,
+      ConsoleLauncher: require("../web/launcher.js"),
+    ConsoleCollections: require("../web/collections.js"), createOwnedView: () => ({ mount() {} }) }, document, Event, MouseEvent: Event,
     URLSearchParams, AbortController, structuredClone, location: { search: "" },
     setTimeout(fn, delay) { timers.set(++sequence, { fn, delay }); return sequence; },
     clearTimeout(id) { timers.delete(id); }, setInterval() {},

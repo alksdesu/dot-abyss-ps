@@ -18,6 +18,9 @@
     window.ConsoleVocabulary;
   const { profileLabel, activeProfileId, initialProfile, launchState } =
     window.ConsoleLauncher;
+  const { forGroup, changedRows, overview } = window.ConsoleCollections;
+  const FRESH_MS = 60000;
+  const UNBOUNDED = 2 ** 31 - 1;
   const demo = new URLSearchParams(location.search).get("demo") === "1";
   const demoRequest = demo ? window.createConsoleDemo() : null;
   const state = {
@@ -38,6 +41,9 @@
     connected: false,
     launcher: null,
     launching: false,
+    owned: {},
+    fresh: new Map(),
+    onSnapshot: null,
   };
   const groupNames = {
     overview: "连接与概况",
@@ -179,14 +185,14 @@
   function clearError() {
     $("error-banner").hidden = true;
   }
-  async function api(path, body) {
+  async function api(path, body, { quiet = false } = {}) {
     if (demo) return demoRequest(path, body);
     if (!path.startsWith("/admin/") && path !== "/console/auth")
       throw new Error("管理接口路径无效。");
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 35000);
-    state.pending++;
-    document.body.classList.add("busy");
+    if (!quiet) state.pending++;
+    document.body.classList.toggle("busy", state.pending > 0);
     try {
       const response = await fetch(path, {
         method: body === undefined ? "GET" : "POST",
@@ -204,10 +210,13 @@
         throw new Error(`服务返回了无法解析的响应（HTTP ${response.status}），请查看启动器的服务日志。`);
       });
       if (!response.ok)
-        throw new Error(
-          result.error?.message ||
-            result.detail ||
-            `请求失败（${response.status}）`,
+        throw Object.assign(
+          new Error(
+            result.error?.message ||
+              result.detail ||
+              `请求失败（${response.status}）`,
+          ),
+          { code: result.error?.code },
         );
       return result;
     } catch (failure) {
@@ -216,7 +225,7 @@
       throw failure;
     } finally {
       clearTimeout(timeout);
-      state.pending--;
+      if (!quiet) state.pending--;
       document.body.classList.toggle("busy", state.pending > 0);
     }
   }
@@ -403,7 +412,7 @@
     });
     const controls = new Map();
     const lookup = createReferenceLookup((table, ids) => api("/admin/resolve", { table, ids }));
-    const form = { element: grid, values, controls, read, set, source,
+    const form = { element: grid, values, controls, read, set, source, showCurrent, showRanges, partial,
       remember: lookup.remember, referenceSummary };
     for (const spec of specs) {
       const type = spec.type || "string",
@@ -488,19 +497,49 @@
         wrap.append(button("查看原记录名称对照", () => details(labelText, {
           value, _display: { value: displayed },
         }), "ghost"));
-      if (spec.name && labelText !== spec.name) hints.push(spec.name);
-      if (spec.min != null || spec.max != null)
-        hints.push(`范围 ${spec.min ?? "不限"}～${spec.max ?? "不限"}`);
       if (type === "ids") hints.push("支持多个 ID；留空可配合“全部”选项。");
       if (hints.some(Boolean))
         wrap.append(h("small", {}, hints.filter(Boolean).join(" ")));
+      const limit = h("small", { class: "field-range", hidden: true });
+      wrap.append(limit);
       grid.append(wrap);
-      controls.set(spec.name, { spec, input, choices, reference, referenceVersion: 0, referenceTimer: null });
+      const item = { spec, input, choices, reference, referenceVersion: 0, referenceTimer: null, limit, range: null };
+      controls.set(spec.name, item);
+      showRange(item, null);
       input.addEventListener("input", () => changed(spec.name));
       input.addEventListener("change", () => changed(spec.name));
     }
+    function showRange(item, range) {
+      const { spec } = item;
+      item.range = range;
+      const min = range?.min ?? spec.min, max = range?.max ?? spec.max;
+      const bounded = max != null && max < UNBOUNDED;
+      item.limit.hidden = !bounded && !(min > 1);
+      item.limit.textContent = !range
+        ? `可填 ${min ?? 0}～${bounded ? max : "不限"}`
+        : max < min
+          ? "已达到官方上限"
+          : `可填 ${min.toLocaleString("en-US")}～${max.toLocaleString("en-US")}` +
+            (range.step > 1 ? `，每 ${range.step} 一档` : "");
+    }
+    function showRanges(ranges) {
+      for (const [name, item] of controls) showRange(item, ranges[name] || null);
+    }
+    function partial() {
+      const result = {};
+      for (const [name, { spec, input, choices }] of controls) {
+        if (spec.readonly || spec.editable === false) continue;
+        try {
+          const value = choices ? choices[Number(input.value || -1)]?.value
+            : input.type === "checkbox" ? input.checked : parseField(spec, input.value);
+          if (value !== undefined) result[name] = value;
+        } catch {}
+      }
+      return result;
+    }
     function changed(name) {
       invalidate();
+      form.onChange?.();
       for (const [key, { spec }] of controls)
         if (spec.source_by?.field === name && key !== name) {
           if (spec.readonly || spec.editable === false) updateReference(key, true);
@@ -510,7 +549,7 @@
     }
     function read() {
       const result = {};
-      for (const [name, { spec, input, choices }] of controls) {
+      for (const [name, { spec, input, choices, range }] of controls) {
         if (spec.readonly || spec.editable === false) continue;
         let value;
         if (choices) value = choices[Number(input.value)]?.value;
@@ -519,6 +558,11 @@
         if (choices && input.value === "") value = undefined;
         if (value === undefined && spec.required)
           throw new Error(`${spec.label || name}：请选择一个值。`);
+        if (range && typeof value === "number" &&
+          (value < range.min || value > range.max || (value - range.min) % range.step))
+          throw new Error(range.max < range.min
+            ? `${spec.label || name}：已达到官方上限，不能再增加。`
+            : `${spec.label || name}：官方范围是 ${range.min}～${range.max}${range.step > 1 ? `，每 ${range.step} 一档` : ""}。`);
         if (value !== undefined) result[name] = value;
       }
       return result;
@@ -535,7 +579,21 @@
         item.input.value =
           typeof value === "object" ? pretty(value) : String(value ?? "");
       invalidate();
+      form.onChange?.();
       updateReference(name, true);
+    }
+    function showCurrent(current) {
+      for (const [name, { spec, input, choices }] of controls) {
+        if (!own(current, name)) continue;
+        const value = current[name];
+        const optional = spec.required ? "" : "，留空不变";
+        if (choices) {
+          const keep = choices.findIndex((item) => item.value === undefined);
+          if (keep >= 0)
+            input.children[keep].textContent = `保持不变（当前：${value ? "是" : "否"}）`;
+        } else if (input.type !== "checkbox")
+          input.setAttribute("placeholder", `当前 ${value}${optional}`);
+      }
     }
     function source(name) {
       const spec = controls.get(name).spec;
@@ -784,6 +842,7 @@
   function showGroup(group) {
     state.group = group;
     state.view++;
+    state.onSnapshot = null;
     invalidate();
     state.currentAction = null;
     state.currentForm = null;
@@ -808,8 +867,26 @@
     $("page-description").textContent = text;
   }
   function renderOverview() {
-    description("选择存档启动游戏，也可以先创建一份从教程开始的新存档。");
+    description("当前存档的主要数据，随游戏进度自动更新。");
     const master = state.status.master || {};
+    const summary = h("div", { class: "overview-summary" });
+    const drawSummary = () => {
+      const data = state.snapshot.state ? overview(state.snapshot) : null;
+      summary.replaceChildren(
+        ...(data
+          ? [
+              h("div", { class: "overview-player" }, h("h2", {}, data.name || "—"),
+                h("span", { class: "badge" }, `等级 ${data.rank ?? "—"}`)),
+              h("div", { class: "stat-grid" }, data.stats.map((item) =>
+                h("button", { class: "stat", type: "button", onClick: () => showGroup(item.group) },
+                  h("small", {}, item.label), h("strong", {}, item.value),
+                  h("span", {}, item.hint)))),
+            ]
+          : []),
+      );
+    };
+    drawSummary();
+    state.onSnapshot = drawSummary;
     const panel = h(
       "section",
       { class: "panel overview" },
@@ -859,26 +936,32 @@
         button("查看操作记录", () => showGroup("history")),
       ),
     );
-    $("workspace").append(panel);
+    $("workspace").append(summary, panel);
+  }
+  function clearEditor(content) {
+    invalidate();
+    state.currentAction = null;
+    state.currentForm = null;
+    $("editor-panel").replaceChildren(...(content ? [content] : []));
   }
   function renderDomain() {
-    description(
-      "编辑成长、解锁与进度；修改前先检查关联数据，应用后查看同步状态。",
-    );
     const actions = state.schema.actions.filter(
       (item) => item.group === state.group,
     );
     $("page-count").hidden = false;
     $("page-count").textContent = actions.length + " 项操作";
+    const owned = forGroup(state.group);
     const left = h("section", { class: "panel" }),
-      right = h("section", { class: "panel", id: "editor-panel" });
-    $("workspace").append(h("div", { class: "workspace-grid" }, left, right));
+      right = h("section", { class: "panel" }),
+      grid = h("div", { class: "workspace-grid" }, left, right);
+    $("workspace").append(grid);
     const tabs = h("div", { class: "tabs" }),
       content = h("div");
     left.append(tabs, content);
-    let mode = "actions";
+    let mode = owned.length ? "owned" : "actions";
     for (const [key, title] of [
-      ["actions", "可用操作"],
+      ...(owned.length ? [["owned", "我拥有的"]] : []),
+      ["actions", owned.length ? "全部操作" : "可用操作"],
       ["state", "存档数据"],
       ["catalog", "内容目录"],
     ])
@@ -888,20 +971,43 @@
           {
             class: "tab" + (key === mode ? " active" : ""),
             onClick: (event) => {
+              const switched = (mode === "owned") !== (key === "owned");
               mode = key;
               tabs
                 .querySelectorAll("button")
                 .forEach((node) =>
                   node.classList.toggle("active", node === event.currentTarget),
                 );
+              if (switched) drawEditor();
               drawList();
             },
           },
           title,
         ),
       );
+    function drawEditor() {
+      grid.classList.toggle("owned", mode === "owned");
+      right.replaceChildren();
+      if (mode === "owned") return;
+      right.append(h("div", { id: "editor-panel" }));
+      if (actions.length) selectAction(actions[0]);
+      else
+        clearEditor(
+          empty("当前版本没有可用操作", "可以切换到存档数据和内容目录进行核对。"),
+        );
+    }
     function drawList() {
       content.replaceChildren();
+      state.onSnapshot = null;
+      description(
+        mode === "owned"
+          ? "点一项查看和修改；游戏里的变化会自动出现在这里。"
+          : "编辑成长、解锁与进度；修改前先检查关联数据，应用后查看同步状态。",
+      );
+      if (mode === "owned") {
+        state.onSnapshot = ownedView.mount(state.group, content, right);
+        return;
+      }
       if (mode === "state") {
         renderStateBrowser(content);
         return;
@@ -969,12 +1075,8 @@
       input.addEventListener("input", filter);
       filter();
     }
+    drawEditor();
     drawList();
-    if (actions.length) selectAction(actions[0]);
-    else
-      right.append(
-        empty("当前版本没有可用操作", "可以切换到存档数据和内容目录进行核对。"),
-      );
   }
   function editorShell(title, summary, schedule, form, previewAction) {
     const panel = $("editor-panel");
@@ -1040,31 +1142,58 @@
     state.currentForm = form;
     state.switchPreview = switchTab;
   }
-  function selectAction(action) {
+  function selectAction(action, bound = {}) {
     invalidate();
     state.currentAction = action;
-    const form = makeForm(action.fields || []);
+    const form = makeForm(bound.fields || action.fields || []);
+    form.showCurrent(bound.current || {});
+    if (!form.controls.size)
+      form.element.append(h("p", { class: "field wide" }, "不需要填写参数，直接预览即可。"));
+    let request = 0, timer = null;
+    const loadRanges = async () => {
+      const profile = state.profile, current = ++request;
+      if (!profile || !state.snapshot.version) return;
+      try {
+        const result = await api(`/admin/profiles/${profile}/ranges`, {
+          operation: action.id,
+          args: { ...bound.fixed, ...form.partial() },
+        }, { quiet: true });
+        if (current === request && state.currentForm === form && profile === state.profile)
+          form.showRanges(result.ranges);
+      } catch (failure) {
+        if (current === request && state.currentForm === form) notify("可填范围暂时读不到：" + failure.message);
+      }
+    };
+    form.onChange = () => {
+      clearTimeout(timer);
+      timer = setTimeout(loadRanges, 250);
+    };
+    form.loadRanges = loadRanges;
+    state.previewCurrent = () => {
+      try {
+        if (!state.profile || !state.snapshot.version)
+          throw new Error("请先选择已初始化的存档。");
+        requestPreview(`/admin/profiles/${state.profile}`, {
+          operation: action.id,
+          args: { ...bound.fixed, ...form.read() },
+          expected_version: state.snapshot.version,
+        });
+      } catch (failure) {
+        error(failure);
+      }
+    };
     editorShell(
-      action.label,
+      bound.title || action.label,
       action.description || "服务端会校验前置条件和关联数据。",
       action.timing,
       form,
-      () => {
-        try {
-          if (!state.profile || !state.snapshot.version)
-            throw new Error("请先选择已初始化的存档。");
-          requestPreview(`/admin/profiles/${state.profile}`, {
-            operation: action.id,
-            args: form.read(),
-            expected_version: state.snapshot.version,
-          });
-        } catch (failure) {
-          error(failure);
-        }
-      },
+      state.previewCurrent,
     );
+    loadRanges();
   }
-  async function requestPreview(endpoint, payload) {
+  const isProfileEndpoint = (endpoint) => endpoint.startsWith("/admin/profiles/");
+  // 游戏随时会存档；版本过期时按新数据重新预览，由用户再次确认
+  async function requestPreview(endpoint, payload, { renewed = false, message } = {}) {
     invalidate();
     const key = scoped(),
       edit = state.editor;
@@ -1077,6 +1206,7 @@
         ticket: result.ticket,
         scope: key,
         editor: edit,
+        payload,
       };
       const target = $("preview-body");
       target.replaceChildren(
@@ -1134,14 +1264,39 @@
           "预览只用于确认。数据变化或预览过期后，需要重新生成。",
         ),
       );
-      state.switchPreview?.(true);
+      if (!message) state.switchPreview?.(true);
       document
         .querySelectorAll("[data-apply]")
         .forEach((node) => (node.disabled = !result.ticket));
-      notify("预览已生成。核对变化后即可应用。");
+      notify(message || "预览已生成。核对变化后即可应用。");
     } catch (failure) {
+      if (key !== scoped() || edit !== state.editor) return;
+      if (failure.code === "version_conflict" && isProfileEndpoint(endpoint) && !renewed) {
+        await renewPreview(endpoint, payload);
+        return;
+      }
+      if (message)
+        $("preview-body")?.replaceChildren(
+          empty("预览已过期", "存档有更新，请重新点击“预览修改”。", "clock"),
+        );
       error(failure);
     }
+  }
+  async function renewPreview(endpoint, payload, message) {
+    const key = scoped(),
+      edit = state.editor;
+    try {
+      await refreshSnapshot();
+    } catch (failure) {
+      error(failure);
+      return;
+    }
+    if (key !== scoped() || edit !== state.editor) return;
+    await requestPreview(
+      endpoint,
+      { ...payload, expected_version: state.snapshot.version },
+      { renewed: true, message },
+    );
   }
   async function applyPreview() {
     const preview = state.preview;
@@ -1178,10 +1333,16 @@
           timing(result.timing) + "。请留意下方客户端同步状态。",
         ),
       );
-      await refreshSnapshot(false);
+      await refreshSnapshot();
       if (state.group === "rules" || state.group === "master")
         showGroup(state.group);
     } catch (failure) {
+      if (preview.scope !== scoped()) return;
+      if (failure.code === "version_conflict" && isProfileEndpoint(preview.endpoint)) {
+        await renewPreview(preview.endpoint, preview.payload,
+          "游戏刚更新了存档，修改尚未保存。预览已按最新数据重新生成，请核对后再次应用。");
+        return;
+      }
       error(failure);
     }
   }
@@ -1215,14 +1376,24 @@
       const annotations = name.startsWith("progress.")
         ? state.snapshot.progress_display?.[name.slice(9)] : undefined;
       const rows = displayRows(value, annotations);
+      const { scrollTop = 0, scrollLeft = 0 } = result.firstElementChild || {};
       result.replaceChildren(
         table(rows.slice(0, 500), null, (row) =>
           details(tableLabel(name), row),
         ),
       );
+      Object.assign(result.firstElementChild, { scrollTop, scrollLeft });
     };
-    select.addEventListener("change", render);
-    if (names.length) render();
+    select.addEventListener("change", () => {
+      result.replaceChildren();
+      render();
+    });
+    if (names.length) {
+      render();
+      state.onSnapshot = () => {
+        if (select.value) render();
+      };
+    }
     else
       result.append(
         empty("还没有存档数据", "请先选择已经在本地游戏中初始化的存档。"),
@@ -1962,7 +2133,20 @@
       if (form === profileForm) $("save-profile-button").disabled = false;
     }
   }
-  async function refreshSnapshot(invalidateChanged = true) {
+  function trackFresh(previous, next) {
+    const now = Date.now();
+    let changed = false;
+    for (const [key, item] of state.fresh)
+      if (item.until <= now) changed = state.fresh.delete(key);
+    if (previous.version && previous.version !== next.version)
+      for (const { key, added } of changedRows(previous, next))
+        state.fresh.set(key, {
+          added: added || !!state.fresh.get(key)?.added,
+          until: now + FRESH_MS,
+        });
+    return changed;
+  }
+  async function refreshSnapshot() {
     if (
       !state.profile ||
       !state.profiles.find((profile) => profile.id === state.profile)?.has_state
@@ -1972,11 +2156,21 @@
       profile = state.profile;
     const result = await api(`/admin/profiles/${profile}/snapshot`);
     if (epoch !== state.epoch) return;
-    if (invalidateChanged && result.version !== state.snapshot.version)
-      invalidate();
+    const previous = state.snapshot;
+    const expired = trackFresh(previous, result);
     state.snapshot = result;
     showSync(result.sync);
     renderLauncher();
+    const changed = !!previous.version && previous.version !== result.version;
+    if (changed || expired) state.onSnapshot?.();
+    if (changed) state.currentForm?.loadRanges?.();
+    const preview = state.preview;
+    if (changed && preview && isProfileEndpoint(preview.endpoint))
+      await requestPreview(
+        preview.endpoint,
+        { ...preview.payload, expected_version: result.version },
+        { renewed: true, message: "存档有更新，预览已按最新数据重新生成。" },
+      );
   }
   async function selectProfile(id) {
     state.epoch++;
@@ -1985,6 +2179,8 @@
     renderProfileOptions();
     rememberProfile(state.profile);
     state.snapshot = {};
+    state.owned = {};
+    state.fresh.clear();
     invalidate();
     closePicker();
     renderLauncher();
@@ -2008,6 +2204,7 @@
   }
   async function refresh() {
     clearError();
+    invalidate();
     const key = scoped();
     try {
       await Promise.all([reloadProfiles(), refreshLauncher()]);
@@ -2142,6 +2339,9 @@
       }
     }
   }, 6000);
+  const ownedView = window.createOwnedView({
+    h, button, state, nativeRows, empty, selectAction, clearEditor,
+  });
   window.ConsoleCore = { parseField, normalizeChoices, makeForm, state };
   initialize();
 })();

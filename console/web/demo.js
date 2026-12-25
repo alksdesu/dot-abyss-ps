@@ -303,7 +303,19 @@ window.createConsoleDemo = function () {
   ];
   let revision = 0;
   const records = {
-    t_characters: { up: rows, down: [] },
+    t_characters: {
+      up: rows.map((row, index) => ({
+        id: index + 1,
+        user_id: 1,
+        m_character_id: row.id,
+        name: row.name,
+        level: row.level,
+        limit_break_count: index,
+        intimacy_point: index * 100,
+        is_favorite: index ? 0 : 1,
+      })),
+      down: [],
+    },
     t_accessories: {
       up: [
         {
@@ -433,6 +445,8 @@ window.createConsoleDemo = function () {
             launcher.profile_id === Number(route.split("/")[3]),
         },
       };
+    if (route.endsWith("/ranges"))
+      return { ranges: body.operation === "character.growth" ? { level: { min: 1, max: 30, step: 1 } } : {} };
     if (route.endsWith("/history")) return { entries: history };
     if (route.endsWith("/preview"))
       return {

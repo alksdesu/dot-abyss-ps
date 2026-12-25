@@ -58,6 +58,7 @@ class AdminService:
         self.lock = threading.RLock()
         self.tickets = {}
         self._display_key, self._display_index = None, None
+        self._official_key, self._official = None, None
 
     def require_local(self):
         if self.local is None:
@@ -177,6 +178,24 @@ class AdminService:
             raise AdminError("预览与当前操作不匹配", 409, "preview_mismatch")
         return item
 
+    def official_catalog(self):
+        record, tables = self.master_data()
+        key = (record["sha256"], record["schema_sha256"])
+        with self.lock:
+            if key != self._official_key:
+                self._official = GameplayCatalog({name: tables[name] for name in GAMEPLAY_TABLES if name in tables}, self.local.schema)
+                self._official_key = key
+            return self._official
+
+    def ranges(self, profile_id, operation, args):
+        from .admin_limits import available_ranges
+        if not isinstance(args, dict) or not isinstance(operation, str):
+            raise AdminError("操作和参数格式无效")
+        current = self.snapshot(profile_id, display=False)
+        _, catalog = self.local._master_data(current["master_revision"])
+        game = Gameplay(current["state"], current["progress"], catalog, profile_id, rules=load_rules(self.rules_path))
+        return {"ranges": available_ranges(game, operation, args, self.official_catalog())}
+
     def preview(self, profile_id, operation, args, expected_version):
         from .admin_actions import apply_action
         if not isinstance(args, dict) or not isinstance(operation, str):
@@ -236,7 +255,7 @@ class AdminService:
                 _, catalog = self.local._master_data(before["master_revision"])
                 game = Gameplay(after["state"], after["progress"], catalog, profile_id,
                                 rules=load_rules(self.rules_path))
-                result = apply_action(game, operation, args)
+                result = apply_action(game, operation, args, self.official_catalog())
             validate_saved_state(after["state"])
             owners = {row["user_id"] for value in after["state"]["records"].values() for row in value["up"] if "user_id" in row}
             if owners != {profile_id}:
@@ -295,7 +314,7 @@ class AdminService:
                 after = copy.deepcopy(current)
                 _, catalog = self.local._master_data(current["master_revision"])
                 game = Gameplay(after["state"], after["progress"], catalog, profile_id, rules=load_rules(self.rules_path))
-                applied = apply_action(game, item["operation"], item["args"])
+                applied = apply_action(game, item["operation"], item["args"], self.official_catalog())
                 validate_saved_state(after["state"])
                 validate_data(after["progress"])
                 item = {**item, "before": current, "after": after,
@@ -321,6 +340,7 @@ class AdminService:
             return {"version": version, "revision": revision, "status": "saved", "summary": item["summary"], "timing": item["timing"]}
 
     def sync_snapshot(self, profile_id, after):
+        from .gameplay_idle import client_records
         from .gameplay_mission_controls import project_special_records
 
         with self.lock:
@@ -330,7 +350,7 @@ class AdminService:
                     current = self.load(db, profile_id)
                 _, catalog = self.local._master_data(current["master_revision"])
                 game = Gameplay(current["state"], current["progress"], catalog, profile_id, rules=load_rules(self.rules_path))
-                result["records"] = project_special_records(game, result["records"])
+                result["records"] = client_records(project_special_records(game, result["records"]))
             return result
 
     def backup(self, profile_id, expected_version):
@@ -464,6 +484,7 @@ class AdminService:
         if fields is None:
             fields = [{"name": f"column_{i}", "type": "string"} for i in range(len(tables[name][0]) if tables[name] else 0)]
         result = []
+        bounds = self.official_columns(name, self.master_data()[1])
         resolver = DisplayResolver(index, self.display)
         source = enumerate(tables[name]) if query else ((offset + i, row) for i, row in enumerate(tables[name][offset:offset + limit]))
         for row_index, values in source:
@@ -472,7 +493,7 @@ class AdminService:
             if not query or query.casefold() in json.dumps([row, display], ensure_ascii=False).casefold():
                 result.append({"index": row_index, "values": row, "display": display})
         return {"rows": result[offset:offset + limit] if query else result, "total": len(result) if query else len(tables[name]), "offset": offset,
-                "fields": [{**field, **(field_source(name, field["name"], tables, {item["name"] for item in fields}) if field["type"] in INTEGER_RANGES else {}),
+                "fields": [{**field, **bounds.get(field["name"], {}), **(field_source(name, field["name"], tables, {item["name"] for item in fields}) if field["type"] in INTEGER_RANGES else {}),
                             "editable": name in self.local.schema["tables"] and editable_field(field, self.local.schema)} for field in fields],
                 "identity_field": index.identity(name),
                 "version": fingerprint({"config": self.config_version(), "master": record["sha256"]})}
@@ -490,6 +511,7 @@ class AdminService:
             self.assert_version(expected_version, version)
             before = read_overrides(self.overrides_path)
             after = patch_config(before, tables, self.local.schema, record, table, index, changes)
+            self.assert_official_columns(table, tables, changes)
             effective, _ = apply_overrides(tables, self.local.schema, record, after)
             inspect_payload(msgpack.packb(effective, use_bin_type=True), self.local.schema)
             catalog = GameplayCatalog({key: value for key, value in effective.items() if key in GAMEPLAY_TABLES}, self.local.schema)
@@ -508,6 +530,22 @@ class AdminService:
                                 "master": record["sha256"], "summary": f"修改 {table} 第 {index + 1} 行", "timing": "master",
                                 "changes": [{"table": table, "index": index, "before": before_row, "after": after_row}],
                                 "warnings": warnings})
+
+    def official_columns(self, table, tables):
+        """数值字段在官方同一列中出现过的最小值与最大值。"""
+        result = {}
+        for offset, field in enumerate(self.local.schema["tables"].get(table, [])):
+            if field["type"] not in INTEGER_RANGES or not editable_field(field, self.local.schema) or field["name"].endswith("_id"):
+                continue
+            values = [row[offset] for row in tables[table] if offset < len(row) and type(row[offset]) is int]
+            if values:
+                result[field["name"]] = {"min": min(values), "max": max(values)}
+        return result
+
+    def assert_official_columns(self, table, tables, changes):
+        for name, bounds in self.official_columns(table, tables).items():
+            if name in changes and not bounds["min"] <= changes[name] <= bounds["max"]:
+                raise AdminError(f"{name}：官方数据的范围是 {bounds['min']}～{bounds['max']}")
 
     def require_idle_profiles(self, db):
         for row in db.execute("SELECT profile_id,contents FROM gameplay_progress"):

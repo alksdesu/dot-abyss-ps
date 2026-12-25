@@ -123,6 +123,30 @@ def edit_characters(game, args):
     return changed("已修改角色成长", len(values), timing="next_battle", warnings=sorted(set(warnings)))
 
 
+def maximize_characters(game, args):
+    from .admin_limits import Limits
+
+    limits = Limits(game, game.official_catalog)
+    values = args["ids"] or [row["m_character_id"] for row in rows(game.state, "t_characters")]
+    groups = {}
+    for identifier in values:
+        rarity = limits.official.get("m_characters", identifier)["rarity"]
+        groups.setdefault(limits.peak("m_character_limit_break_defines", "max_limit_break_count", rarity=rarity), []).append(identifier)
+    for limit_break, identifiers in groups.items():
+        edit_characters(game, {"ids": identifiers, "level": limits.level_cap(), "limit_break_count": limit_break,
+                               "intimacy_point": limits.peak("m_character_intimacy_levels", "total_point"), "max_skills": True})
+    for identifier in values:
+        character = limits.character(identifier)
+        master = limits.official.get("m_characters", identifier)
+        for table, levels, points in (("t_character_bond_parameters", limits.bond_levels(master["party_position"]), "bond_point"),
+                                      ("t_character_condition_resistances", limits.resistance_levels(master["rarity"]), "limit_break_core_point")):
+            character[points] = max(0, character[points] - limits.spare_points(character, table, levels))
+            for kind, level in levels.items():
+                put(game.state, table, {"t_character_id": character["id"], "up_parameter_type": kind}, {"level": level}, game.user_id)
+    return changed("已把角色拉满", len(values), timing="next_battle",
+                   warnings=["等级、突破、好感、技能、羁绊加成和抗性加成都设为官方上限；羁绊点与核心点不足的部分直接补齐。"])
+
+
 def set_ability(game, args):
     ensure_abilities(game)
     ability = owned(game, "t_character_abilities", args["ability_id"])
@@ -303,6 +327,8 @@ OPERATIONS = [
         field("bond_point", "剩余羁绊点", required=False), field("limit_break_core_point", "剩余核心点", required=False),
         field("favorite", "收藏", "boolean", required=False), field("max_skills", "技能升至当前可用上限", "boolean", required=False)],
         description="留空字段保持不变；突破和好感提升联动点数，显式填写点数时以填写值为准。", timing="next_battle"), edit_characters),
+    (spec("character.maximize", "character", "拉满角色", [field("ids", "角色（留空为全部已有角色）", "ids", required=False, default=[], source="m_characters")],
+        description="等级、突破、好感、技能、羁绊加成和抗性加成都提升到官方上限。", timing="next_battle"), maximize_characters),
     (spec("character.ability", "character", "设置技能等级", [field("ability_id", "角色技能", min=1, source="t_character_abilities"), field("level", "等级")], timing="next_battle"), set_ability),
     (spec("character.parameter", "character", "设置羁绊或抗性加成", [field("character_id", "角色", min=1, source="t_characters"),
         choice("kind", "加成类别", [("bond", "羁绊属性"), ("resistance", "异常抗性")]), field("parameter_type", "属性类型", min=1), field("level", "等级")],

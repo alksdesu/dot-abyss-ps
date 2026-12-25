@@ -22,6 +22,13 @@ from .protocol import decode_json, validate_data
 from .storage import GameStateError
 
 
+class ConsoleFiles(StaticFiles):
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 def load_admin_token(path):
     try:
         with path.open("x", encoding="ascii") as stream:
@@ -173,6 +180,8 @@ def install_admin(app, store, local_state):
         response = JSONResponse({"status": "ok"})
         response.set_cookie(cookie_name, session, max_age=8 * 3600, httponly=True, samesite="strict", path="/admin")
         response.headers["Cache-Control"] = "no-store"
+        # 清掉浏览器按修改时间推算有效期而留下的旧页面文件
+        response.headers["Clear-Site-Data"] = '"cache"'
         return response
 
     @router.get("/admin/profiles")
@@ -228,6 +237,12 @@ def install_admin(app, store, local_state):
         authorize(request)
         data = await body(request, ("operation", "args", "expected_version"))
         return await run_in_threadpool(invoke, service.preview, profile_id, data.get("operation"), data.get("args", {}), data.get("expected_version"))
+
+    @router.post("/admin/profiles/{profile_id}/ranges")
+    async def ranges(profile_id: int, request: Request):
+        authorize(request)
+        data = await body(request, ("operation", "args"))
+        return await run_in_threadpool(invoke, service.ranges, profile_id, data.get("operation"), data.get("args", {}))
 
     @router.post("/admin/profiles/{profile_id}/apply")
     async def apply(profile_id: int, request: Request):
@@ -326,4 +341,4 @@ def install_admin(app, store, local_state):
     app.include_router(router)
     web_root = Path(__file__).resolve().parents[2] / "console" / "web"
     if web_root.is_dir():
-        app.mount("/console", StaticFiles(directory=web_root, html=True), name="console")
+        app.mount("/console", ConsoleFiles(directory=web_root, html=True), name="console")

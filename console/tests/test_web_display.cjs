@@ -41,7 +41,8 @@ function browser() {
     querySelectorAll: () => [], querySelector: () => null, addEventListener() {},
   };
   const window = { ConsoleVocabulary: vocabulary, ConsoleFields: fields,
-    ConsoleLauncher: require("../web/launcher.js") };
+    ConsoleLauncher: require("../web/launcher.js"),
+    ConsoleCollections: require("../web/collections.js"), createOwnedView: () => ({ mount() {} }) };
   const context = { window, document, URLSearchParams, AbortController, location: { search: "" },
     setTimeout(fn, delay) { timers.set(++sequence, { fn, delay }); return sequence; },
     clearTimeout(id) { timers.delete(id); }, setInterval() {},

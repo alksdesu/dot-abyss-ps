@@ -1,5 +1,6 @@
 import copy
 import json
+import re
 
 from fastapi.testclient import TestClient
 
@@ -136,6 +137,13 @@ def test_rules_validation_and_master_overlay_preserve_base(setup_gameplay):
     assert fingerprint(c.tables) == original
     table = client.get("/admin/master/table/m_characters", headers=auth).json()
     assert table["rows"][0]["values"]["name"] == "Console test"
+    level = next(field for field in table["fields"] if field["name"] == "hp")
+    assert level["min"] <= row["values"]["hp"] <= level["max"]
+    proposal.update(changes={"hp": level["max"] + 1}, expected_version=table["version"])
+    refused = client.post("/admin/master/preview", headers=auth, json=proposal)
+    assert refused.status_code == 400 and str(level["max"]) in refused.text
+    ranges = client.post(f"/admin/profiles/{get(c)['profile_id']}/ranges", headers=auth, json={"operation": "profile.exp", "args": {}})
+    assert ranges.json()["ranges"]["exp"]["max"] == 234600
     proposal.update(changes={"id": 999}, expected_version=table["version"])
     assert client.post("/admin/master/preview", headers=auth, json=proposal).status_code == 400
     sync = client.get("/local/admin-sync?client_id=unit&after=0", headers=c.headers).json()
@@ -147,6 +155,12 @@ def test_browser_handoff_is_one_use_and_cannot_be_used_cross_origin(tmp_path):
     with TestClient(create_app(Settings.from_directory(tmp_path))) as client:
         assert client.get("/console/").status_code == 200
         assert "ConsoleFields" in client.get("/console/fields.js").text
+        page = client.get("/console/")
+        for name in re.findall(r'src="([\w.]+)"', page.text):
+            asset = client.get("/console/" + name)
+            assert asset.status_code == 200, name
+            assert asset.headers["cache-control"] == "no-cache"
+        assert page.headers["cache-control"] == "no-cache"
         token = (tmp_path / "admin-token.txt").read_text()
         auth = {"X-Admin-Token": token}
         ticket = client.post("/admin/ui-ticket", headers=auth).json()["ticket"]
