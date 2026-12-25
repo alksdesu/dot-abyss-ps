@@ -14,7 +14,7 @@
 .\start-console.ps1 -Port 18083 -DataDirectory $dataDirectory
 ```
 
-连接参数保存在 `%LOCALAPPDATA%\DotAbyssConsole\settings.json`。
+连接参数保存在 `%LOCALAPPDATA%\DotAbyssConsole\settings.json`。记住的数据目录里没有存档数据库时（例如移动过项目文件夹），控制台会提示并改用当前项目的数据目录；用 `-DataDirectory` 指定的目录不会被替换。
 
 ## 存档与游戏启动
 

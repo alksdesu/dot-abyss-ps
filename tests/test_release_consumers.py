@@ -4,6 +4,7 @@ import json
 
 import pytest
 
+from console.service_bootstrap import runtime_files
 from console.service_manager import ServiceManager
 from dotabyss_ps import admin_launcher
 from dotabyss_ps.gameplay_catalog import GameplayCatalog, MasterDataError
@@ -39,7 +40,7 @@ def test_service_and_launcher_resolve_the_same_release_paths(tmp_path):
     interpreter.parent.mkdir(parents=True)
     interpreter.write_bytes(b"test interpreter; never executed")
     manager = ServiceManager("http://127.0.0.1:18083", data, project_root=tmp_path)
-    assert manager._validate() == (interpreter, schema)
+    assert runtime_files(manager.root, manager.data_dir) == (interpreter, schema)
     launcher = admin_launcher.GameLauncher(store, None, project_root=tmp_path)
     assert launcher.release_path == tmp_path / "pc/releases/chosen.json"
     assert launcher.release_profile["build"]["schema"]["path"] == "layouts/chosen.json"

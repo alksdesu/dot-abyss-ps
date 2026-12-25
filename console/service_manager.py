@@ -10,9 +10,8 @@ from pathlib import Path
 from urllib.parse import quote, urlsplit
 
 from dotabyss_ps.process_lock import ProcessLockBusy, exclusive_process_lock
-from dotabyss_ps.release_manifest import default_schema_path
 from .client import ConsoleError, read_token
-from .service_bootstrap import ServiceMismatch, ServiceUnavailable, canonical_origin, compatible_client, health
+from .service_bootstrap import ServiceMismatch, ServiceUnavailable, canonical_origin, compatible_client, health, runtime_files
 
 
 def child_options(root):
@@ -129,23 +128,13 @@ class ServiceManager:
             self._last_ready, self._checked_key = None, None
         return result
 
-    def _validate(self):
-        python = self.root / ".venv" / "Scripts" / "python.exe"
-        try:
-            schema = default_schema_path(self.root)
-        except (OSError, ValueError) as error:
-            raise ConsoleError("版本清单或主数据结构无效：" + str(error), 409) from error
-        if not python.is_file() or not schema.is_file() or not (self.data_dir / "local.sqlite3").is_file():
-            raise ConsoleError("缺少服务环境、主数据结构或存档数据库，请检查项目目录。", 409)
-        return python, schema
-
     def _start(self):
         current = self.status()
         if current["ready"]:
             return current
         if not current["can_start"]:
             raise ConsoleError(current["message"], 409)
-        python, schema = self._validate()
+        python, schema = runtime_files(self.root, self.data_dir)
         port = urlsplit(self.origin).port
         try:
             with exclusive_process_lock(self.root / "artifacts" / "launcher" / f"service-{port}.lock"):

@@ -3,7 +3,7 @@ import subprocess
 
 import pytest
 
-from console import service_manager as module
+from console import service_bootstrap, service_manager as module
 from console.client import ConsoleError
 
 
@@ -56,7 +56,7 @@ def context(tmp_path, monkeypatch):
     schema = root / "artifacts" / "master-schema.json"
     schema.parent.mkdir(parents=True)
     schema.write_text("{}")
-    monkeypatch.setattr(module, "default_schema_path", lambda selected: schema if selected == root else None)
+    monkeypatch.setattr(service_bootstrap, "default_schema_path", lambda selected: schema if selected == root else None)
     data = root / "data"
     data.mkdir()
     (data / "local.sqlite3").write_bytes(b"test only")
@@ -271,9 +271,12 @@ def test_console_url_uses_game_port_and_short_lived_ticket_not_admin_secret(cont
     assert context.secret not in url
 
 
-def test_missing_runtime_never_spawns_worker(context):
-    context.python.unlink()
+@pytest.mark.parametrize("missing", ["python", "schema", "database"])
+def test_missing_runtime_names_the_path_and_never_spawns_worker(context, missing):
+    paths = {"python": context.python, "schema": context.schema, "database": context.data / "local.sqlite3"}
+    paths[missing].unlink()
     with pytest.raises(ConsoleError) as error:
         context.manager.start()
     assert error.value.status == 409
+    assert [name for name, path in paths.items() if str(path) in str(error.value)] == [missing]
     assert not context.commands

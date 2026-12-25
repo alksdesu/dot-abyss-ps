@@ -16,6 +16,7 @@ from dotabyss_ps.process_lock import ProcessLockBusy, exclusive_process_lock
 from dotabyss_ps.release_manifest import default_schema_path
 
 from .client import AdminClient, ConsoleError, NoRedirect, read_token, service_origin
+from .preferences import DATABASE_NAME
 
 
 class ServiceUnavailable(ConsoleError):
@@ -110,19 +111,28 @@ def wait_until_ready(origin, data_dir, timeout, process=None, log_path=None):
     raise ConsoleError("等待服务启动超时，进程仍保留；请查看日志后重开启动器：" + str(log_path or "服务窗口"))
 
 
+def runtime_files(root, data_dir):
+    """返回启动服务用的 Python 与主数据结构；缺少任何一项时逐项写明路径。"""
+    try:
+        schema = default_schema_path(root)
+    except (OSError, ValueError) as error:
+        raise ConsoleError("版本清单或主数据结构无效：" + str(error), 409) from error
+    python = root / ".venv" / "Scripts" / "python.exe"
+    missing = [f"{label}（{path}）" for label, path in (
+        ("Python 环境", python), ("主数据结构", schema), ("存档数据库", data_dir / DATABASE_NAME)) if not path.is_file()]
+    if missing:
+        raise ConsoleError("无法启动服务，缺少：" + "；".join(missing)
+                           + "。请先运行 setup-pc.ps1 完成初始化；存档在其他位置时，用 start-console.ps1 -DataDirectory 指定。", 409)
+    return python, schema
+
+
 def ensure_service(origin, data_dir, *, project_root=None, timeout=30):
     root = Path(project_root or Path(__file__).resolve().parents[1]).resolve()
     directory = Path(data_dir).resolve()
     normalized = canonical_origin(origin)
     if health(normalized) is not None:
         return {"origin": normalized, "started": False, "client": compatible_client(normalized, directory)}
-    python = root / ".venv" / "Scripts" / "python.exe"
-    try:
-        schema = default_schema_path(root)
-    except (OSError, ValueError) as error:
-        raise ConsoleError("版本清单或主数据结构无效：" + str(error)) from error
-    if not python.is_file() or not schema.is_file() or not (directory / "local.sqlite3").is_file():
-        raise ConsoleError("缺少游戏服务环境、主数据结构或存档数据库，请检查项目和数据目录。")
+    python, schema = runtime_files(root, directory)
     port = urlsplit(normalized).port
     lock_path = root / "artifacts" / "launcher" / f"service-{port}.lock"
     try:

@@ -11,6 +11,13 @@ from .app import ConsoleApp
 from .web_launcher import launch
 
 
+def show_notice(message):
+    root = tk.Tk()
+    root.withdraw()
+    messagebox.showwarning("存档目录已切换", message, parent=root)
+    root.destroy()
+
+
 def main():
     parser = argparse.ArgumentParser(description="Dot Abyss 本地控制台")
     parser.add_argument("--origin")
@@ -21,7 +28,7 @@ def main():
     args = parser.parse_args()
     if not args.classic:
         try:
-            launch(args.origin, args.data_dir, demo=args.demo or args.no_connect)
+            launch(args.origin, args.data_dir, demo=args.demo or args.no_connect, notify=show_notice)
         except Exception as exc:
             root = tk.Tk()
             root.withdraw()

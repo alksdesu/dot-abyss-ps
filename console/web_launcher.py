@@ -1,14 +1,12 @@
 from __future__ import annotations
 
-import json
 import os
 import subprocess
 from pathlib import Path
 
-from dotabyss_ps.release_manifest import default_data_dir
-
 from .client import ConsoleError, service_origin
 from .host_runtime import ensure_host
+from .preferences import choose_data_dir, load_settings, save_settings, settings_file
 
 
 def edge_path() -> Path:
@@ -19,27 +17,18 @@ def edge_path() -> Path:
     raise ConsoleError("找不到 Microsoft Edge。请安装 Edge，或用 --classic 启动备用界面。")
 
 
-def launch(origin: str | None, data_dir: Path | None, *, demo=False):
-    console_home = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "DotAbyssConsole"
-    settings_path = console_home / "settings.json"
-    settings = {}
-    try:
-        if settings_path.stat().st_size < 16384:
-            settings = json.loads(settings_path.read_text(encoding="utf-8"))
-            if not isinstance(settings, dict):
-                settings = {}
-    except (OSError, ValueError):
-        pass
+def launch(origin: str | None, data_dir: Path | None, *, demo=False, notify=None):
+    settings_path = settings_file()
+    settings = load_settings(settings_path)
     origin = service_origin(origin or settings.get("origin", "http://127.0.0.1:18083"))
-    directory = data_dir or (Path(settings["data_dir"]) if settings.get("data_dir") else default_data_dir())
     executable = edge_path()
     if demo:
         url = (Path(__file__).resolve().parent / "host_web" / "index.html").as_uri() + "?demo=1"
     else:
+        directory, notice = choose_data_dir(data_dir, settings)
+        if notice and notify:
+            notify(notice)
         host = ensure_host(origin, directory)
         url = host["url"]
-        console_home.mkdir(parents=True, exist_ok=True)
-        temporary = settings_path.with_suffix(".tmp")
-        temporary.write_text(json.dumps({"origin": origin, "data_dir": str(directory.resolve())}, ensure_ascii=False, indent=2), encoding="utf-8")
-        temporary.replace(settings_path)
-    subprocess.Popen([str(executable), "--app=" + url, "--window-size=1440,960", "--no-first-run", "--user-data-dir=" + str(console_home / "Edge")], close_fds=True)
+        save_settings(settings_path, origin, directory.resolve())
+    subprocess.Popen([str(executable), "--app=" + url, "--window-size=1440,960", "--no-first-run", "--user-data-dir=" + str(settings_path.parent / "Edge")], close_fds=True)

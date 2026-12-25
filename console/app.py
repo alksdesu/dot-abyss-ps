@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import os
 import queue
 import threading
 import tkinter as tk
@@ -9,12 +8,11 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 from urllib.parse import quote
 
-from dotabyss_ps.release_manifest import default_data_dir
-
 from .client import AdminClient, ConsoleError, read_token
 from .display import display_value, matches_query, record_identity_field, record_rows, row_identity, row_label
 from .labels import RULE_LABELS, SYNC_LABELS
 from .models import GROUP_LABELS, actions_from_schema, compact
+from .preferences import choose_data_dir, load_settings, save_settings, settings_file
 from .widgets import COLORS, DataTable, FieldForm, JsonView, configure_style
 
 
@@ -61,10 +59,11 @@ class ConsoleApp:
         self.root.geometry("1320x860")
         self.root.minsize(1040, 680)
         configure_style(root)
-        self.settings_path = settings_path or Path(os.environ.get("LOCALAPPDATA", Path.home())) / "DotAbyssConsole" / "settings.json"
-        settings = self._load_settings()
+        self.settings_path = settings_path or settings_file()
+        settings = load_settings(self.settings_path)
         self.origin = origin if origin is not None else settings.get("origin", "http://127.0.0.1:18083")
-        self.data_dir = str(Path(data_dir).resolve()) if data_dir is not None else settings.get("data_dir") or str(default_data_dir())
+        directory, notice = choose_data_dir(data_dir, settings)
+        self.data_dir = str(directory.resolve())
         self.client = None
         self.tasks = BackgroundTasks()
         self.generation = 0
@@ -93,23 +92,10 @@ class ConsoleApp:
         self.root.bind("<Control-f>", self._focus_search)
         self.root.after(50, self._drain)
         self.root.after(5000, self._poll)
+        if notice:
+            self.root.after(100, lambda: messagebox.showwarning("存档目录已切换", notice, parent=self.root))
         if auto_connect:
             self.root.after(100, self.connect)
-
-    def _load_settings(self):
-        try:
-            if self.settings_path.stat().st_size < 16384:
-                value = json.loads(self.settings_path.read_text(encoding="utf-8"))
-                return value if isinstance(value, dict) else {}
-        except (OSError, ValueError):
-            pass
-        return {}
-
-    def _save_settings(self):
-        self.settings_path.parent.mkdir(parents=True, exist_ok=True)
-        temporary = self.settings_path.with_suffix(".tmp")
-        temporary.write_text(json.dumps({"origin": self.origin, "data_dir": self.data_dir}, ensure_ascii=False, indent=2), encoding="utf-8")
-        temporary.replace(self.settings_path)
 
     def _build(self):
         top = ttk.Frame(self.root, padding=(18, 14))
@@ -298,7 +284,7 @@ class ConsoleApp:
             self.connection_label.configure(text="已连接 " + self.origin, foreground=COLORS["good"])
             self._build_navigation()
             try:
-                self._save_settings()
+                save_settings(self.settings_path, self.origin, self.data_dir)
             except OSError:
                 pass
             if self.profiles:
